@@ -7,11 +7,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="f4d8440a-d400-49c4-bce1-2a332ca28809" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/dataformat/sansllb_nexus.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/dataformat/sansllb_nexus.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/dataformat/test_nexus_AC_v2.nxs" beforeDir="false" afterPath="$PROJECT_DIR$/src/dataformat/test_nexus_AC_v2.nxs" afterDir="false" />
-    </list>
+    <list default="true" id="f4d8440a-d400-49c4-bce1-2a332ca28809" name="Changes" comment="" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -42,17 +38,17 @@
     </file-type-list>
   </component>
   <component name="HighlightingSettingsPerFile">
-    <setting file="file://$PROJECT_DIR$/src/pygdatax/icons.py" root0="FORCE_HIGHLIGHTING" />
-    <setting file="file://$PROJECT_DIR$/requirements.txt" root0="FORCE_HIGHLIGHTING" />
-    <setting file="file://$PROJECT_DIR$/setup.py" root0="FORCE_HIGHLIGHTING" />
-    <setting file="file://$PROJECT_DIR$/src/pygdatax/rxxeuss.py" root0="FORCE_HIGHLIGHTING" />
-    <setting file="file://$PROJECT_DIR$/src/pygdatax/sansllb.py" root0="FORCE_HIGHLIGHTING" />
     <setting file="file://$PROJECT_DIR$/src/pygdatax/gui_reflectivity.py" root0="FORCE_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/src/pygdatax/rxxeuss.py" root0="FORCE_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/src/pygdatax/icons.py" root0="FORCE_HIGHLIGHTING" />
     <setting file="file://$PROJECT_DIR$/src/pygdatax/flib.py" root0="FORCE_HIGHLIGHTING" />
     <setting file="file://$PROJECT_DIR$/src/pygdatax/moduledescription.py" root0="FORCE_HIGHLIGHTING" />
-    <setting file="file://$PROJECT_DIR$/src/pygdatax/gui_survey.py" root0="FORCE_HIGHLIGHTING" />
     <setting file="file://$PROJECT_DIR$/src/pygdatax/xeuss.py" root0="FORCE_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/src/pygdatax/gui_survey.py" root0="FORCE_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/requirements.txt" root0="FORCE_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/src/pygdatax/sansllb.py" root0="FORCE_HIGHLIGHTING" />
     <setting file="file://$PROJECT_DIR$/src/pygdatax/nxlib.py" root0="FORCE_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/setup.py" root0="FORCE_HIGHLIGHTING" />
   </component>
   <component name="ProjectId" id="1wAkg2pWlvi9lVCIWzHthXtq1aT" />
   <component name="ProjectLevelVcsManager" settingsEditedManually="true" />
@@ -225,6 +221,20 @@
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
       <updated>1627908894319</updated>
+    </task>
+    <task id="LOCAL-00055" summary="-add new class dataview&#10;- delete _zvale method in SaxsUtility class&#10;- add roi button to toolbar">
+      <created>1632742291314</created>
+      <option name="number" value="00055" />
+      <option name="presentableId" value="LOCAL-00055" />
+      <option name="project" value="LOCAL" />
+      <updated>1632742291319</updated>
+    </task>
+    <task id="LOCAL-00056" summary="- update screenshot">
+      <created>1632744396941</created>
+      <option name="number" value="00056" />
+      <option name="presentableId" value="LOCAL-00056" />
+      <option name="project" value="LOCAL" />
+      <updated>1632744396941</updated>
     </task>
     <task id="LOCAL-00057" summary="- update screenshot">
       <created>1632744835091</created>
@@ -549,27 +559,13 @@
       <updated>1638182127765</updated>
     </task>
     <task id="LOCAL-00103" summary="- finished type hint for xeuss library">
-      <created>1638269222013</created>
+      <created>1638186073088</created>
       <option name="number" value="00103" />
       <option name="presentableId" value="LOCAL-00103" />
       <option name="project" value="LOCAL" />
-      <updated>1638269222014</updated>
+      <updated>1638186073089</updated>
     </task>
-    <task id="LOCAL-00104" summary="- finished type hint for xeuss library">
-      <created>1638269227515</created>
-      <option name="number" value="00104" />
-      <option name="presentableId" value="LOCAL-00104" />
-      <option name="project" value="LOCAL" />
-      <updated>1638269227516</updated>
-    </task>
-    <task id="LOCAL-00105" summary="- new format with good side detector shapes">
-      <created>1638269313895</created>
-      <option name="number" value="00105" />
-      <option name="presentableId" value="LOCAL-00105" />
-      <option name="project" value="LOCAL" />
-      <updated>1638269313895</updated>
-    </task>
-    <option name="localTasksCounter" value="106" />
+    <option name="localTasksCounter" value="104" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -585,6 +581,7 @@
     <option name="oldMeFiltersMigrated" value="true" />
   </component>
   <component name="VcsManagerConfiguration">
+    <MESSAGE value="- update screenshot" />
     <MESSAGE value="- fixed config file loading" />
     <MESSAGE value="-  removing useless comment" />
     <MESSAGE value="-  première tentative pour un gui en reflectivité" />
@@ -609,8 +606,7 @@
     <MESSAGE value="- added some comment" />
     <MESSAGE value="- adding type hint" />
     <MESSAGE value="- finished type hint for xeuss library" />
-    <MESSAGE value="- new format with good side detector shapes" />
-    <option name="LAST_COMMIT_MESSAGE" value="- new format with good side detector shapes" />
+    <option name="LAST_COMMIT_MESSAGE" value="- finished type hint for xeuss library" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
