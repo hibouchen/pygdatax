@@ -602,6 +602,7 @@ def divide_spectra(root, denominator_file=None):
                     entry['data'+str(i)].nxerrors /= denom_entry['data'+str(i)].nxsignal
 
 # TODO : finish this
+# TODO:  finish this
 def compute_collimation(root):
     stateList = {}
     slitList = {}
