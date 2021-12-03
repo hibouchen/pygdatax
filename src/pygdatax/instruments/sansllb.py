@@ -43,7 +43,6 @@ def set_beam_center(root, detector=0, x0=64, y0=64):
 
 
 # @nxlib.treatment_function(new_entry=False)
-# TODO: handle inf and nan pixels
 def azimutal_integration(root, detector=0, mask_file=None, x0=None, y0=None, bins=90,
                          x_pixel_size=None, y_pixel_size=None):
     last_key = nxlib.get_last_entry_key(root)
@@ -117,7 +116,7 @@ def azimutal_integration_multidetector(root: nx.NXroot, mask_file0: str = None, 
                          x_pixel_size=x_pixel_size2, y_pixel_size=y_pixel_size2)
 
 
-@nxlib.treatment_function
+@nxlib.treatment_function(new_entry=True)
 def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
                 thickness: float = None, transmission: float = None, distance: list = [None, None, None]) -> None:
     """
@@ -444,13 +443,14 @@ def get_default_reduction_parameters(root):
     return dic
 
 
-def make_reduction_package(output_file,
-                           dark_file=None, empty_cell_file=None, direct_beam_file=None,
-                           water_file=None,
-                           mask_file0=None, x0=None, y0=None, bins0=90,
-                           mask_file1=None, x1=None, y1=None, bins1=16,
-                           mask_file2=None, x2=None, y2=None, bins2=16,
-                           ):
+@nxlib.treatment_function(output_file=True)
+def make_reduction_package(output_file: str,
+                           dark_file: str = None, empty_cell_file: str = None, direct_beam_file: str = None,
+                           water_file: str = None,
+                           mask_file0: str = None, x0: float = None, y0: float = None, bins0: int = 90,
+                           mask_file1: str = None, x1: float = None, y1: float = None, bins1: int = 16,
+                           mask_file2: str = None, x2: float = None, y2: float = None, bins2: int = 16,
+                           ) -> None:
     root = nx.NXroot()
     root.save(output_file, mode='w')
     # nxfile = nx.NXFile(output_file, 'w')
@@ -508,7 +508,7 @@ def make_reduction_package(output_file,
     root.close()
 
 
-@nxlib.treatment_function
+@nxlib.treatment_function(new_entry=False)
 def q_scale(root: nx.NXroot, distance: float = None, detector: int = 0) -> None:
     last_key = nxlib.get_last_entry_key(root)
     entry = root[last_key]
@@ -614,7 +614,7 @@ def compute_collimation(root):
 # TODO : estimation of the side detectros centers using calibrant (silver behenate)
 
 @nxlib.treatment_function(new_entry=False)
-def set_transmission(root,trans_file=None, direct_beam_file=None, roi=[None, None, None, None]):
+def set_transmission(root, trans_file=None, direct_beam_file=None, roi=[None, None, None, None]):
     """
     compute sample trasnmission and store it in the sample.transmission field. The computation is done over the roi.
     By default this roi is 10x10 pixel centered over the center given by the scattering file in detector0 field
