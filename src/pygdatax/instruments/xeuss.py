@@ -558,7 +558,7 @@ def bkg_substraction(root: nx.NXroot, bkg: float = 0):
         return
 
 
-@nxlib.treatment_function
+@nxlib.treatment_function(new_entry=True)
 def ref_substraction(root: nx.NXroot, ref_file: str = None, prefactor: float = 1) -> None:
     """
     Substract reference file (i.e. solvant) from the data wiegthd by a prefector
@@ -581,7 +581,7 @@ def ref_substraction(root: nx.NXroot, ref_file: str = None, prefactor: float = 1
     return
 
 
-@nxlib.treatment_function
+@nxlib.treatment_function(new_entry=True)
 def cut(root: nx.NXroot, xmin: float = None, xmax: float = None) -> None:
     last_key = nxlib.get_last_entry_key(root)
     entry = root[last_key]

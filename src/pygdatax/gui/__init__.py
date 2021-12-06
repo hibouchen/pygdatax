@@ -1260,6 +1260,7 @@ class DataView3Dectectors(PlotWindow):
                         valueZ = image.getZValue()
         return value
 
+
 # TODO: finish it
 class TreatmentWorksheetWidget(qt.QWidget):
 
@@ -1293,27 +1294,38 @@ class FunctionListWidget(qt.QWidget):
         super(FunctionListWidget, self).__init__(parent=parent)
         self.runButton = qt.QPushButton('run', parent=self)
         self.comboBox = qt.QComboBox(self)
-        # TODO : add help function tab
-        # self.helpPlainText = qt.QPlainTextEdit(self)
+        self.helpPlainText = qt.QPlainTextEdit(self)
+        self.helpPlainText.setReadOnly(True)
 
         if module is not None:
             self.module = module
             self.comboBox.addItems(moduledescription.get_functionList(module))
         self.function_description = None
-        # self.tabWidget = qt.QTabWidget()
-        # scrollArea1 = qt.QScrollArea(self)
-        # self.argumentWidget = qt.QWidget()
-        # self.argumentWidget.setLayout(qt.QFor)
-        # self.tabWidget.addTab(self.edfTab, 'arguments')
-        # self.tabWidget.addTab(self.nxsTab, 'help')
-
-
+        self.tabWidget = qt.QTabWidget()
+        # display function parameters
+        self.argumentWidget = qt.QWidget(self)
+        # layout of the parameters
         self.formLayout = qt.QFormLayout()
+        self.argumentWidget.setLayout(self.formLayout)
+
+        # scroll area for argument layout
+        scrollArea1 = qt.QScrollArea(self)
+        scrollArea1.setWidgetResizable(True)
+        scrollArea1.setWidget(self.argumentWidget)
+        # scroll area for help text
+        scrollArea2 = qt.QScrollArea(self)
+        scrollArea2.setWidget(self.helpPlainText)
+        scrollArea2.setWidgetResizable(True)
+
+        self.tabWidget.addTab(scrollArea1, 'parameters')
+        self.tabWidget.addTab(scrollArea2, 'help')
+
         # layout
         vlayout = qt.QVBoxLayout()
         vlayout.addWidget(self.runButton)
         vlayout.addWidget(self.comboBox)
-        vlayout.addLayout(self.formLayout)
+        vlayout.addWidget(self.tabWidget)
+        # vlayout.addLayout(self.formLayout)
         self.setLayout(vlayout)
         # connect signals
         self.comboBox.currentIndexChanged.connect(self.currentFunctionChanged)
@@ -1351,8 +1363,9 @@ class FunctionListWidget(qt.QWidget):
                 self.formLayout.addRow(key, qt.QLineEdit(str(default_value), parent=self))
             else:
                 self.formLayout.addRow(key, qt.QLineEdit(self))
-
-    #
+        # set the help tab with the function docstring
+        self.helpPlainText.clear()
+        self.helpPlainText.setPlainText(self.function_description.docstring)
     #         self.args_name = []
     #         self.kwargs = {}
     #         self.kwargs_type = {}

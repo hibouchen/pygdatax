@@ -118,7 +118,7 @@ def azimutal_integration_multidetector(root: nx.NXroot, mask_file0: str = None, 
 
 @nxlib.treatment_function(new_entry=True)
 def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
-                thickness: float = None, transmission: float = None, distance: list = [None, None, None]) -> None:
+                thickness: float = None, transmission: float = None, distance: list = [None, None, None]) -> object:
     """
     Subtract and normalize the sans 2D spectra according to Brûlet, A., Lairez, D., Lapp, A., & Cotton, J. P. (2007). Improvement of data treatment in small-angle neutron scattering. Journal of Applied Crystallography, 40(1), 165-177.
     The resulting spectra is a 2D spectra
@@ -290,8 +290,15 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
     return
 
 
-def treat_normalization_package(norm_file):
+def treat_normalization_package(norm_file: str) -> None:
+    """
+    Substract the water file stored within the normalization packaged file
+    Args:
+        norm_file: Normalization file
 
+    Returns:
+
+    """
     def delta(u, a):
         if u == 1:
             v = 1
@@ -449,8 +456,8 @@ def make_reduction_package(output_file: str,
                            water_file: str = None,
                            mask_file0: str = None, x0: float = None, y0: float = None, bins0: int = 90,
                            mask_file1: str = None, x1: float = None, y1: float = None, bins1: int = 16,
-                           mask_file2: str = None, x2: float = None, y2: float = None, bins2: int = 16,
-                           ) -> None:
+                           mask_file2: str = None, x2: float = None, y2: float = None, bins2: int = 16
+                           ):
     root = nx.NXroot()
     root.save(output_file, mode='w')
     # nxfile = nx.NXFile(output_file, 'w')
@@ -550,7 +557,12 @@ def q_scale(root: nx.NXroot, distance: float = None, detector: int = 0) -> None:
 
 
 # @nxlib.treatment_function
-# def q_scale2D(root, distance=[None, None, None]):
+def q_scale2D(root: nx.NXroot, distance: list = [None, None, None],
+              x0: float = None, y0: float = None,
+              x1: float = None, y1: float = None,
+              x2: float = None, y2: float = None) -> None:
+    entry = root[nxlib.get_last_entry_key(root)]
+    return
 #     entry = root[nxlib.get_last_entry_key(root)]
 #     for i, d in enumerate(distance):
 #         data = entry['data'+str(i)]
@@ -588,6 +600,7 @@ def save_as_txt(filename):
     # if 'errors' in root[last_key+'/data']:
     #     root[last_key+'/data/errors'] /= flux
 
+
 @nxlib.treatment_function
 def divide_spectra(root, denominator_file=None):
     entry = root[nxlib.get_last_entry_key(root)]
@@ -601,8 +614,8 @@ def divide_spectra(root, denominator_file=None):
                 if signal_key+'_errors' in entry['data'+str(i)]:
                     entry['data'+str(i)].nxerrors /= denom_entry['data'+str(i)].nxsignal
 
+
 # TODO : finish this
-# TODO:  finish this
 def compute_collimation(root):
     stateList = {}
     slitList = {}
@@ -613,9 +626,9 @@ def compute_collimation(root):
 
 # TODO : estimation of side dectectors centers using the central detector and the geometrical parameters
 # TODO : estimation of the side detectros centers using calibrant (silver behenate)
-
 @nxlib.treatment_function(new_entry=False)
-def set_transmission(root, trans_file=None, direct_beam_file=None, roi=[None, None, None, None]):
+def set_transmission(root, trans_file=None, direct_beam_file=None,
+                     roi=[None, None, None, None]):
     """
     compute sample trasnmission and store it in the sample.transmission field. The computation is done over the roi.
     By default this roi is 10x10 pixel centered over the center given by the scattering file in detector0 field

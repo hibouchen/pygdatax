@@ -15,11 +15,6 @@ from pygdatax.icons import getQIcon
 from pygdatax.instruments import sansllb
 import pygdatax.gui as gui
 
-
-
-
-
-
 class FileSurvey(qt.QWidget):
 
     def __init__(self):
