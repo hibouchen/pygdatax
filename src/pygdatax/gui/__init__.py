@@ -920,10 +920,10 @@ class CommandTreatmentWidget(qt.QWidget):
         self.runAll_btn = qt.QPushButton('run all')
         self.run_btn.clicked.connect(self.run)
         self.runAll_btn.clicked.connect(self.runAll)
-        self.tabWidget = qt.QTabWidget()
         self.add_btn = qt.QPushButton('+')
         self.add_btn.setFixedSize(20,20)
         self.add_btn.clicked.connect(self.addTab)
+        self.tabWidget = qt.QTabWidget()
         self.tabWidget.setCornerWidget(self.add_btn, corner=qt.Qt.TopLeftCorner)
         self.tabWidget.setTabsClosable(True)
         self.tabWidget.setMaximumHeight(500)
@@ -932,7 +932,9 @@ class CommandTreatmentWidget(qt.QWidget):
             self.commandList = moduledescription.get_commandList(module)
         else:
             self.commandList = []
-        self.tabWidget.addTab(MultiLineCodeEditor(parent=self, completerList=self.commandList), 'cmd1')
+        self.commandWidgetList = []
+        self.commandWidgetList.append(MultiLineCodeEditor(parent=self.tabWidget, completerList=self.commandList))
+        self.tabWidget.addTab(self.commandWidgetList[0], 'cmd1')
         hlayout = qt.QHBoxLayout()
         layout = qt.QVBoxLayout(self)
         hlayout.addWidget(self.run_btn)
@@ -949,6 +951,7 @@ class CommandTreatmentWidget(qt.QWidget):
         count = self.tabWidget.count()
         if count > 1:
             self.tabWidget.removeTab(index)
+            self.commandWidgetList.remove(index)
 
     def addTab(self):
         count = self.tabWidget.count()
@@ -957,11 +960,14 @@ class CommandTreatmentWidget(qt.QWidget):
         # layout.addWidget(CodeEditor(self))
         # layout.addStretch()
         # widget.setLayout(layout)
-        self.tabWidget.addTab(MultiLineCodeEditor(parent=self, completerList=self.commandList), 'cmd'+str(count+1))
+        self.commandWidgetList.append(MultiLineCodeEditor(parent=self, completerList=self.commandList))
+        self.tabWidget.addTab(self.commandWidgetList[-1], 'cmd'+str(count+1))
         # self.tabWidget.addTab(widget, 'cmd'+str(count+1))
 
     def run(self):
-        widget = self.tabWidget.currentWidget()
+        # widget = self.tabWidget.currentWidget()
+        index = self.tabWidget.currentIndex()
+        widget = self.commandWidgetList[index]
         text = widget.toPlainText()
         self.runClicked.emit([text])
 
@@ -969,7 +975,7 @@ class CommandTreatmentWidget(qt.QWidget):
         count = self.tabWidget.count()
         l = []
         for i in range(count):
-            widget = self.tabWidget.widget(i)
+            widget = self.commandWidgetList[i]
             l.append(widget.toPlainText())
         self.runClicked.emit(l)
 
@@ -1374,6 +1380,24 @@ class FunctionListWidget(qt.QWidget):
     #         self.function_name = ''
     #         self.decorator = ''
     #         self.docstring = '
+
+
+class FileTable(qt.QTableWidget):
+    directory = ''
+    file_extension = '.nxs'
+    fileSelectedChanged = qt.pyqtSignal(list)
+    emptyCellFile = None
+    darkFile = None
+    emptyBeamFile = None
+    maskFile = None
+    trashFiles = []
+    treatedFiles = []
+
+    def __init__(self, parent=None):
+        # nexus icon : view-nexus.png dans bibli silx
+        # edf icon (handmade) : edf.png
+        super(FileTable, self).__init__(parent=parent)
+
 
 if __name__ == "__main__":
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
