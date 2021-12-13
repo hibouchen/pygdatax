@@ -67,6 +67,8 @@ class FileSurvey(qt.QWidget):
         text = self.directoryLineEdit.text()
         self.edfTab.table.setDirectory(text)
         self.nxsTab.set_directory(text)
+        if os.path.exists(text):
+            os.chdir(text)
 
     def choose_directory(self):
         basedir = os.path.expanduser("~")
