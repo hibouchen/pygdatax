@@ -19,7 +19,8 @@ class FunctionDescription(object):
             first_line = source.splitlines()[0]
             if '@' in first_line:
                 self.decorator = first_line
-            self.docstring = inspect.getdoc(function_handle)
+            # self.docstring = inspect.getdoc(function_handle)
+            self.docstring = function_handle.__doc__
             sign = inspect.signature(function_handle)
             params = sign.parameters
             for arg_name in params:

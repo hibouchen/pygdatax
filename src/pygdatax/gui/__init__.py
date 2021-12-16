@@ -920,10 +920,10 @@ class CommandTreatmentWidget(qt.QWidget):
         self.runAll_btn = qt.QPushButton('run all')
         self.run_btn.clicked.connect(self.run)
         self.runAll_btn.clicked.connect(self.runAll)
-        self.tabWidget = qt.QTabWidget()
         self.add_btn = qt.QPushButton('+')
         self.add_btn.setFixedSize(20,20)
         self.add_btn.clicked.connect(self.addTab)
+        self.tabWidget = qt.QTabWidget()
         self.tabWidget.setCornerWidget(self.add_btn, corner=qt.Qt.TopLeftCorner)
         self.tabWidget.setTabsClosable(True)
         self.tabWidget.setMaximumHeight(500)
@@ -932,7 +932,9 @@ class CommandTreatmentWidget(qt.QWidget):
             self.commandList = moduledescription.get_commandList(module)
         else:
             self.commandList = []
-        self.tabWidget.addTab(MultiLineCodeEditor(parent=self, completerList=self.commandList), 'cmd1')
+        self.commandWidgetList = []
+        self.commandWidgetList.append(MultiLineCodeEditor(parent=self.tabWidget, completerList=self.commandList))
+        self.tabWidget.addTab(self.commandWidgetList[0], 'cmd1')
         hlayout = qt.QHBoxLayout()
         layout = qt.QVBoxLayout(self)
         hlayout.addWidget(self.run_btn)
@@ -949,6 +951,7 @@ class CommandTreatmentWidget(qt.QWidget):
         count = self.tabWidget.count()
         if count > 1:
             self.tabWidget.removeTab(index)
+            self.commandWidgetList.remove(index)
 
     def addTab(self):
         count = self.tabWidget.count()
@@ -957,11 +960,14 @@ class CommandTreatmentWidget(qt.QWidget):
         # layout.addWidget(CodeEditor(self))
         # layout.addStretch()
         # widget.setLayout(layout)
-        self.tabWidget.addTab(MultiLineCodeEditor(parent=self, completerList=self.commandList), 'cmd'+str(count+1))
+        self.commandWidgetList.append(MultiLineCodeEditor(parent=self, completerList=self.commandList))
+        self.tabWidget.addTab(self.commandWidgetList[-1], 'cmd'+str(count+1))
         # self.tabWidget.addTab(widget, 'cmd'+str(count+1))
 
     def run(self):
-        widget = self.tabWidget.currentWidget()
+        # widget = self.tabWidget.currentWidget()
+        index = self.tabWidget.currentIndex()
+        widget = self.commandWidgetList[index]
         text = widget.toPlainText()
         self.runClicked.emit([text])
 
@@ -969,13 +975,20 @@ class CommandTreatmentWidget(qt.QWidget):
         count = self.tabWidget.count()
         l = []
         for i in range(count):
-            widget = self.tabWidget.widget(i)
+            widget = self.commandWidgetList[i]
             l.append(widget.toPlainText())
         self.runClicked.emit(l)
 
     def on_comboBox(self, text):
         widget = self.tabWidget.currentWidget()
         widget.setText(text)
+
+    def stack_command(self, cmd):
+        index = self.tabWidget.currentIndex()
+        widget = self.commandWidgetList[index]
+        widget.moveCursor(qt.QTextCursor.End)
+        widget.insertPlainText(cmd+'\n')
+        widget.moveCursor(qt.QTextCursor.End)
 
 
 class CodeEditor(qt.QLineEdit):
@@ -1260,6 +1273,7 @@ class DataView3Dectectors(PlotWindow):
                         valueZ = image.getZValue()
         return value
 
+
 # TODO: finish it
 class TreatmentWorksheetWidget(qt.QWidget):
 
@@ -1288,36 +1302,54 @@ class TreatmentWorksheetWidget(qt.QWidget):
 
 class FunctionListWidget(qt.QWidget):
     runFunction = qt.pyqtSignal(str)
+    stackFunction = qt.pyqtSignal(str)
 
     def __init__(self, parent=None, module=None):
         super(FunctionListWidget, self).__init__(parent=parent)
         self.runButton = qt.QPushButton('run', parent=self)
+        self.stackButton = qt.QPushButton('stack', parent=self)
+        self.stackButton.setToolTip('copy the command to treament script tab')
         self.comboBox = qt.QComboBox(self)
-        # TODO : add help function tab
-        # self.helpPlainText = qt.QPlainTextEdit(self)
+        self.helpPlainText = qt.QPlainTextEdit(self)
+        self.helpPlainText.setReadOnly(True)
 
         if module is not None:
             self.module = module
             self.comboBox.addItems(moduledescription.get_functionList(module))
         self.function_description = None
-        # self.tabWidget = qt.QTabWidget()
-        # scrollArea1 = qt.QScrollArea(self)
-        # self.argumentWidget = qt.QWidget()
-        # self.argumentWidget.setLayout(qt.QFor)
-        # self.tabWidget.addTab(self.edfTab, 'arguments')
-        # self.tabWidget.addTab(self.nxsTab, 'help')
-
-
+        self.tabWidget = qt.QTabWidget()
+        # display function parameters
+        self.argumentWidget = qt.QWidget(self)
+        # layout of the parameters
         self.formLayout = qt.QFormLayout()
+        self.argumentWidget.setLayout(self.formLayout)
+
+        # scroll area for argument layout
+        scrollArea1 = qt.QScrollArea(self)
+        scrollArea1.setWidgetResizable(True)
+        scrollArea1.setWidget(self.argumentWidget)
+        # scroll area for help text
+        scrollArea2 = qt.QScrollArea(self)
+        scrollArea2.setWidget(self.helpPlainText)
+        scrollArea2.setWidgetResizable(True)
+
+        self.tabWidget.addTab(scrollArea1, 'parameters')
+        self.tabWidget.addTab(scrollArea2, 'help')
+
         # layout
         vlayout = qt.QVBoxLayout()
-        vlayout.addWidget(self.runButton)
+        hlayout = qt.QHBoxLayout()
+        hlayout.addWidget(self.runButton)
+        hlayout.addWidget(self.stackButton)
+        vlayout.addLayout(hlayout)
         vlayout.addWidget(self.comboBox)
-        vlayout.addLayout(self.formLayout)
+        vlayout.addWidget(self.tabWidget)
+        # vlayout.addLayout(self.formLayout)
         self.setLayout(vlayout)
         # connect signals
         self.comboBox.currentIndexChanged.connect(self.currentFunctionChanged)
         self.runButton.clicked.connect(self.get_commandLine)
+        self.stackButton.clicked.connect(self.stack_command)
 
     def get_commandLine(self):
         nRow = self.formLayout.rowCount()
@@ -1331,6 +1363,18 @@ class FunctionListWidget(qt.QWidget):
         command = self.function_description.makeCommandLine(**kwarg)
         self.runFunction.emit(command)
         print(command)
+
+    def stack_command(self):
+        nRow = self.formLayout.rowCount()
+        kwarg = {}
+        for i in range(nRow):
+            widget = self.formLayout.itemAt(i, qt.QFormLayout.FieldRole).widget()
+            label = self.formLayout.itemAt(i, qt.QFormLayout.LabelRole).widget()
+            value = widget.text()
+            if value != '':
+                kwarg[label.text()] = value
+        command = self.function_description.makeCommandLine(**kwarg)
+        self.stackFunction.emit(command)
 
     def currentFunctionChanged(self, index):
         function_name = self.comboBox.itemText(index)
@@ -1351,8 +1395,9 @@ class FunctionListWidget(qt.QWidget):
                 self.formLayout.addRow(key, qt.QLineEdit(str(default_value), parent=self))
             else:
                 self.formLayout.addRow(key, qt.QLineEdit(self))
-
-    #
+        # set the help tab with the function docstring
+        self.helpPlainText.clear()
+        self.helpPlainText.setPlainText(self.function_description.docstring)
     #         self.args_name = []
     #         self.kwargs = {}
     #         self.kwargs_type = {}
@@ -1361,6 +1406,24 @@ class FunctionListWidget(qt.QWidget):
     #         self.function_name = ''
     #         self.decorator = ''
     #         self.docstring = '
+
+
+class FileTable(qt.QTableWidget):
+    directory = ''
+    file_extension = '.nxs'
+    fileSelectedChanged = qt.pyqtSignal(list)
+    emptyCellFile = None
+    darkFile = None
+    emptyBeamFile = None
+    maskFile = None
+    trashFiles = []
+    treatedFiles = []
+
+    def __init__(self, parent=None):
+        # nexus icon : view-nexus.png dans bibli silx
+        # edf icon (handmade) : edf.png
+        super(FileTable, self).__init__(parent=parent)
+
 
 if __name__ == "__main__":
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
