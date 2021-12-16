@@ -117,6 +117,16 @@ class XeussMainWindow(qt.QMainWindow):
         # replace the addTabbedwidget metho of the plot window
         self.plotWindow._dockWidgets.append(self.treatmentDock)
         self.plotWindow.addDockWidget(qt.Qt.BottomDockWidgetArea,self.treatmentDock)
+        # Add function list widget
+        self.functionListWidget = gui.FunctionListWidget(parent=self, module=xeuss)
+        self.functionListDock = qt.QDockWidget('functions', self)
+        self.functionListDock.setFeatures(qt.QDockWidget.DockWidgetFloatable |
+                                          qt.QDockWidget.DockWidgetMovable)
+        self.functionListDock.setFloating(False)
+        self.functionListDock.setWidget(self.functionListWidget)
+        self.plotWindow._dockWidgets.append(self.functionListDock)
+        self.plotWindow.tabifyDockWidget(self.treatmentDock, self.functionListDock)
+        self.functionListDock.show()
         # self.treatmentDock.setAllowedAreas(qt.Qt.BottomDockWidgetArea)
         # self.addDockWidget(qt.Qt.RightDockWidgetArea, self.treatmentDock)
         self.treatmentDock.show()
@@ -141,6 +151,11 @@ class XeussMainWindow(qt.QMainWindow):
         # treatement run
         self.editor.runClicked.connect(self.run_function)
         self.fileSurvey.nxsTab.treeWidget.selectedNodeChanged.connect(self.displayNxTree)
+        self.functionListWidget.runFunction.connect(self.run_function)
+        self.functionListWidget.stackFunction.connect(self.stack_fucntion)
+
+    def stack_fucntion(self, cmd):
+        self.editor.stack_command(cmd)
 
     def updateAddedRegionOfInterest(self, roi):
         """Called for each added region of interest: set the name"""
@@ -176,6 +191,8 @@ class XeussMainWindow(qt.QMainWindow):
         self.thread.start()
 
     def run_function(self, cmdList):
+        if type(cmdList) is not list:
+            cmdList = [cmdList]
         selectedFiles = self.fileSurvey.nxsTab.tableWidget.get_selectedFiles()
         model = self.fileSurvey.nxsTab.treeWidget.treeview.findHdf5TreeModel()
         model.clear()

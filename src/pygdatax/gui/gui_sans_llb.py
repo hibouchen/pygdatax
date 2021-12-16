@@ -96,9 +96,6 @@ class SansLlbMainWindow(qt.QMainWindow):
         # replace the addTabbedwidget metho of the plot window
         self.plotWindow._dockWidgets.append(self.treatmentDock)
         self.plotWindow.addDockWidget(qt.Qt.RightDockWidgetArea, self.treatmentDock)
-        # self.treatmentDock.show()
-        # self.treatmentDock.setAllowedAreas(qt.Qt.BottomDockWidgetArea)
-        # self.addDockWidget(qt.Qt.RightDockWidgetArea, self.treatmentDock)
         # Add function list widget
         self.functionListWidget = gui.FunctionListWidget(parent=self, module=sansllb)
         self.functionListDock = qt.QDockWidget('functions', self)

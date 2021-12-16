@@ -6,7 +6,7 @@ from setuptools import setup, find_packages
 #     required_packages = text.splitlines()
 
 required_packages = [
-    'numpy~=1.21.1',
+    'numpy',
     'silx',
     'fabio~=0.12.0',
     'matplotlib~=3.4.2',

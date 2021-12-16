@@ -286,6 +286,21 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
                 print('normalization file not found')
         del entry['data'+str(i)]
         entry['data'+str(i)] = fs
+        entry['data'].attrs['units'] = r'cm^{-1}'
+        # set q component andi their standard deviation
+        x1 = entry['instrument/collimator/source_aperture_x'].nxdata/2
+        y1 = entry['instrument/collimator/source_aperture_y'].nxdata/2
+        x2 = entry['instrument/collimator/snout_diameter'].nxdata/2
+        y2 = entry['instrument/collimator/snout_diameter'].nxdata/2
+        dc = entry['instrument/collimator/collimation_length'].nxdata
+        wavelength = entry['instrument/velocity_selector/wavelength'].nxdata
+        # convert fwhm to standard deviation
+        dlsurl = entry['instrument/velocity_selector/wavelength_spread'].nxdata / 2.355
+        qx, qy, qz, dqx, dqy, dqz = flib.qMapWithResol(shape, x0, y0, x1, x2, y1, y2, dc, distance,
+                                                       x_pixel_size, y_pixel_size,
+                                                       wavelength, dlsurl)
+
+
         # q_scale(root.file_name, distance=distance, new_entry=False)
     return
 

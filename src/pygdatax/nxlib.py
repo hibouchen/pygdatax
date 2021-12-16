@@ -126,7 +126,7 @@ def build_nexus_from_edf(filename):
                          y_gap=nx.NXfield(y_gap, attrs={'units': 'mm'}))
     # TO DO : find good distance
     collimator = nx.NXcollimator(length=nx.NXfield(1200, units='mm'),
-                                 distance=nx.NXfield(20, units='mm'),
+                                 distance=nx.NXfield(200, units='mm'),
                                  s1bot=nx.NXfield(float(header['s1bot']), attrs={'units': 'mm'}),
                                  s1top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
                                  s1hl=nx.NXfield(float(header['s1hl']), attrs={'units': 'mm'}),
