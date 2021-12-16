@@ -983,6 +983,13 @@ class CommandTreatmentWidget(qt.QWidget):
         widget = self.tabWidget.currentWidget()
         widget.setText(text)
 
+    def stack_command(self, cmd):
+        index = self.tabWidget.currentIndex()
+        widget = self.commandWidgetList[index]
+        widget.moveCursor(qt.QTextCursor.End)
+        widget.insertPlainText(cmd+'\n')
+        widget.moveCursor(qt.QTextCursor.End)
+
 
 class CodeEditor(qt.QLineEdit):
     """
@@ -1295,10 +1302,13 @@ class TreatmentWorksheetWidget(qt.QWidget):
 
 class FunctionListWidget(qt.QWidget):
     runFunction = qt.pyqtSignal(str)
+    stackFunction = qt.pyqtSignal(str)
 
     def __init__(self, parent=None, module=None):
         super(FunctionListWidget, self).__init__(parent=parent)
         self.runButton = qt.QPushButton('run', parent=self)
+        self.stackButton = qt.QPushButton('stack', parent=self)
+        self.stackButton.setToolTip('copy the command to treament script tab')
         self.comboBox = qt.QComboBox(self)
         self.helpPlainText = qt.QPlainTextEdit(self)
         self.helpPlainText.setReadOnly(True)
@@ -1328,7 +1338,10 @@ class FunctionListWidget(qt.QWidget):
 
         # layout
         vlayout = qt.QVBoxLayout()
-        vlayout.addWidget(self.runButton)
+        hlayout = qt.QHBoxLayout()
+        hlayout.addWidget(self.runButton)
+        hlayout.addWidget(self.stackButton)
+        vlayout.addLayout(hlayout)
         vlayout.addWidget(self.comboBox)
         vlayout.addWidget(self.tabWidget)
         # vlayout.addLayout(self.formLayout)
@@ -1336,6 +1349,7 @@ class FunctionListWidget(qt.QWidget):
         # connect signals
         self.comboBox.currentIndexChanged.connect(self.currentFunctionChanged)
         self.runButton.clicked.connect(self.get_commandLine)
+        self.stackButton.clicked.connect(self.stack_command)
 
     def get_commandLine(self):
         nRow = self.formLayout.rowCount()
@@ -1349,6 +1363,18 @@ class FunctionListWidget(qt.QWidget):
         command = self.function_description.makeCommandLine(**kwarg)
         self.runFunction.emit(command)
         print(command)
+
+    def stack_command(self):
+        nRow = self.formLayout.rowCount()
+        kwarg = {}
+        for i in range(nRow):
+            widget = self.formLayout.itemAt(i, qt.QFormLayout.FieldRole).widget()
+            label = self.formLayout.itemAt(i, qt.QFormLayout.LabelRole).widget()
+            value = widget.text()
+            if value != '':
+                kwarg[label.text()] = value
+        command = self.function_description.makeCommandLine(**kwarg)
+        self.stackFunction.emit(command)
 
     def currentFunctionChanged(self, index):
         function_name = self.comboBox.itemText(index)
