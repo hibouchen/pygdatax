@@ -242,7 +242,7 @@ def resu2D(root: nx.NXroot, dark_file: str = None, ec_file: str = None, eb_file:
 
     # normalize_by_time(root.file_name, new_entry=False)  # .file_name, new_entry=False)
     i_sample = root['entry0'].data
-    i_sample.nxerrors = nx.NXfield(np.sqrt(np.abs(i_sample.data.nxdata)))
+    i_sample.nxerrors = np.sqrt(np.abs(i_sample.data.nxdata))
     last_key = nxlib.get_last_entry_key(root)
     i_sample /= entry['sample/count_time']
 
@@ -333,8 +333,10 @@ def resu2D(root: nx.NXroot, dark_file: str = None, ec_file: str = None, eb_file:
 
     data = nx.NXdata()
     data.nxsignal = nx.NXfield(fs.nxsignal.nxdata, name='i', attrs={'units': r'cm$^{-1}$}'})
-    # data.nxerrors = fs[fs.nxsignal.attrs['uncertainties']]
+    data.nxerrors = fs[fs.nxsignal.attrs['uncertainties']]
     # data.nxaxes = fs.nxaxes
+    print('attrs')
+    print(data.nxsignal.attrs)
     # data.r_errors = fs.r_errors
     del entry['data']
     entry['data'] = fs
@@ -432,10 +434,10 @@ def q_scale(root: nx.NXroot, distance: float = None) -> None:
     if distance is None:
         distance = entry.instrument.detector.distance.nxdata
     else:
-        entry.instrument.detector.distance = nx.NXfield(distance, attrs={'units' : 'mm'})
+        entry.instrument.detector.distance = nx.NXfield(distance, attrs={'units': 'mm'})
     signal_key = root[last_key + '/data'].signal
     i = entry.data.nxsignal
-    i_errors = entry.data[i.attrs['uncertainties']].nxdata
+    i_errors = entry.data.nxerrors #entry.data[entry.data.attrs['uncertainties']].nxdata
     data = nx.NXdata()
     data.nxsignal = i
     data.nxerrors = i_errors

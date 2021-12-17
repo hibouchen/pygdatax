@@ -5,16 +5,16 @@ from setuptools import setup, find_packages
 #     text = fid.readline()
 #     required_packages = text.splitlines()
 
-required_packages = [
-    'numpy',
-    'silx',
-    'fabio~=0.12.0',
-    'matplotlib~=3.4.2',
-    'pyFAI~=0.20.0',
-    'nexusformat~=0.6.1',
-    'Ipython',
-    'openpyxl~=3.0.7'
-]
+# required_packages = [
+#     'numpy',
+#     'silx',
+#     'fabio~=0.12.0',
+#     'matplotlib~=3.4.2',
+#     'pyFAI~=0.20.0',
+#     'nexusformat~=0.6.1',
+#     'Ipython',
+#     'openpyxl~=3.0.7'
+# ]
 
 required_packages = [
     'silx',
@@ -22,12 +22,14 @@ required_packages = [
     'scipy',
     'pyFAI',
     'nexusformat',
-    'openpyxl'
+    'openpyxl',
+    'pyyaml',
+    'ipython'
 ]
 
 setup(
     name='pygdatax',
-    version='0.1.3',
+    version='0.1.7',
     url='',
     license='',
     author='achennev',
@@ -38,8 +40,7 @@ setup(
     python_requires='>=3.6',
     install_requires=required_packages,
     include_package_data=True,
-    entry_points={'console_scripts': ['pygdatax xeuss=pygdatax.gui.gui_xeuss:main',
-                                      'pygdatax sansllb=pygdatax.gui.gui_sansllb:main']}
+    entry_points={'console_scripts': 'pygdatax_gui=pygdatax.gui.gui_xeuss:main'}
 )
 # packages=[find_packages(where="src"])
 # package_dir = {"": "src"},

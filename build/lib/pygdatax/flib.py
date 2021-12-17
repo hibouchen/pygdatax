@@ -45,13 +45,14 @@ def regisoPyFAI(data, mask, x0, y0, pixel_size, bins, distance, wavelength):
                              mask=mask, unit='r_mm')
     return results.radial, results.intensity, results.sigma
 
-
+# TODO: handle inf and nan pixels
 def regiso(data, mask, x0, y0, x_pixel_size, y_pixel_size, bins, error=None):
     y, x = np.indices(data.shape, dtype=np.float)
     y = (y-y0)*y_pixel_size
     x = (x-x0)*x_pixel_size
     r_grid = np.ma.masked_array(data=np.sqrt(x**2+y**2), mask=mask).compressed()
     masked_data = np.ma.masked_array(data=data, mask=mask, dtype=np.float).compressed()
+    # masked_data = np.ma.masked_invalid(masked_data)
     if bins is None:
         maxd = np.max(r_grid)
         bins = len(np.arange(0, maxd))
@@ -204,25 +205,72 @@ def qResolSlits(r, dr, wavelength, dlsurl, x1, y1, x2, y2, l1, l2, l):
     return q, dq
 
 
+def qMapWithResol(data_shape, x0, y0, x1, x2, y1, y2, dc, distance,
+                  x_pixel_size, y_pixel_size, wavelength, dlsurl):
+    """
+    Compute he Q map over a detector and the dQ maps
+    Args:
+        data_shape: shape of detector data
+        x0: beam center horizontal
+        y0: beam center vertical
+        x1: half width first slit
+        x2: half width second slit
+        y1: half height first slit
+        y2: half height second slit
+        dc: collimation distance
+        distance: sample to detector distance
+        x_pixel_size: horizontal pixel size
+        y_pixel_size: vertical pixel size
+        wavelength: beam wavelength
+        dlsurl: normalized wavelength standard deviation
+
+    Returns:
+        qx: 2D array
+        qy: 2D array
+        qz: 2D array
+        dqx: 2D array
+        dqy: 2D array
+        dqz: 2D array
+
+
+    """
+    y, x = np.indices(data_shape)
+    y = (y - y0) * y_pixel_size
+    x = (x - x0) * x_pixel_size
+    theta = np.arctan(x/distance)
+    alpha = np.arctan(y/distance)
+    # horizontal componant of Q
+    qx = 2*np.pi/wavelength * np.sin(theta)
+    # vertical component of Q
+    qy = 2*np.pi/wavelength*np.sin(alpha)
+    # along beam component (plus component inverse to beam)
+    qz = -2*np.pi/wavelength*(np.cos(theta)*np.cos(alpha)-1)
+    dtheta2 = 1/3*(x1**2+x2**2)/dc**2+1/3*(x2**2+x_pixel_size**2)/distance**2
+    dalpha2 = 1 / 3 * (y1 ** 2 + y2 ** 2) / dc ** 2 + 1 / 3 * (y2 ** 2 + y_pixel_size ** 2) / distance ** 2
+    k = 2*np.pi/wavelength
+    dqx = (np.sin(alpha) * np.sin(theta))**2 * dalpha2
+    dqx += (np.cos(alpha) * np.cos(theta))**2 * dtheta2
+    dqx += (np.cos(alpha) * np.sin(theta)*dlsurl)**2
+    dqx = k*np.sqrt(dqx)
+    dqy = k * np.sqrt(np.cos(alpha)**2 * dalpha2 + (np.sin(alpha)*dlsurl)**2)
+    dqz = (dlsurl*(np.cos(theta)*np.cos(alpha)-1))**2
+    dqz += (np.sin(alpha)*np.cos(theta))**2 * dalpha2
+    dqz += (np.cos(alpha)*np.sin(theta))**2 * dtheta2
+    dqz = k * np.sqrt(dqz)
+    return qx, qy, qz, dqx, dqy, dqz
+
+
+
 if __name__ == '__main__':
-    import fabio
-    import matplotlib.pyplot as plt
-    mask = silx.io.open('/home/achennev/Documents/xeuss/Xeuss 2020-06-22-MN DenaturéGd/mask_silx.nxs')
-    agbe = fabio.open('/home/achennev/Documents/xeuss/Xeuss 2020-06-22-MN DenaturéGd/2020-06-22-MN_0_48599-Napine 10% pH Nat GQ.edf')
-    x0 = 566
-    y0 = 917
-    distance = 200
-    wavelength = 1.542
-    data = agbe.data
-    mask=mask['data']
-    # mask = mask.data
-    q, i, sigma = regisoPyFAI(data, mask, x0, y0, 0.172, 400, distance, wavelength)
-    qBis, iBis, diBis, dr , counts= regiso(data, mask, x0, y0, 0.172, 400, distance,correct_solid_angle=False)
-    rPasi, iPasi, diPasi, drPasi, countsPasi = regisoPasi(data, mask, x0, y0, 0.172)
-    # q, i, sigma = regiso(data, mask, x0, y0, 0.172, 100, distance, wavelength)
-    plt.plot(qBis, iBis, label='bis')
-    plt.plot(rPasi, iPasi, label='pasi')
-    plt.plot(q, i, label='PyFAI')
-    plt.xscale('log')
-    plt.yscale('log')
-    plt.show()
+   import matplotlib.pyplot as plt
+   from matplotlib import colors
+   import time
+   t0= time.time()
+   qx, qy, qz, dqx, dqy, dqz = qMapWithResol((943,1000),64,64, 12,12, 3, 3, 5000,5000, 3,3, 5, 0.1)
+   t1=time.time()
+   print('%.2f s' % (t1-t0))
+   dqsurq2 = (((2*qx*dqx)**2+2*(2*qy*dqy)**2+(2*qz*dqz)**2))**0.5
+   # plt.imshow(dqsurq2, norm=colors.LogNorm())
+
+   plt.imshow(dqy/qy,norm=colors.LogNorm())
+   plt.show()

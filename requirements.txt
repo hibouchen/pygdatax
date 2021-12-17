@@ -1,4 +1,4 @@
-numpy~=1.21.1
+numpy
 silx~=0.15.2
 fabio~=0.12.0
 matplotlib~=3.4.2

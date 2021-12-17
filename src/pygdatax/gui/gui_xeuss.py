@@ -116,7 +116,7 @@ class XeussMainWindow(qt.QMainWindow):
         self.treatmentDock.setFloating(False)
         # replace the addTabbedwidget metho of the plot window
         self.plotWindow._dockWidgets.append(self.treatmentDock)
-        self.plotWindow.addDockWidget(qt.Qt.BottomDockWidgetArea,self.treatmentDock)
+        self.plotWindow.addDockWidget(qt.Qt.RightDockWidgetArea,self.treatmentDock)
         # Add function list widget
         self.functionListWidget = gui.FunctionListWidget(parent=self, module=xeuss)
         self.functionListDock = qt.QDockWidget('functions', self)
