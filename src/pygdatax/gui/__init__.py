@@ -10,6 +10,9 @@ from silx.gui import qt, colors
 from silx.gui.plot import PlotWindow, Profile, PlotWidget
 from silx .gui.plot.tools.roi import RegionOfInterestManager
 from silx.gui.plot.items.roi import RectangleROI, CrossROI
+from silx.gui.plot.actions.fit import FitAction
+from silx.gui.fit import FitWidget
+from silx.math.fit import FitManager, fittheories
 import silx.io as sio
 from silx.io.utils import is_group, is_dataset, is_file
 from silx.io.nxdata import is_NXroot_with_default_NXdata, get_default
@@ -1105,7 +1108,7 @@ class MultiLineCodeEditor(qt.QPlainTextEdit):
 
 class DataView(PlotWindow):
 
-    def __init__(self):
+    def __init__(self, fitmanager=None):
         super().__init__(backend=None, resetzoom=True,
                          autoScale=True, logScale=True,
                          grid=False, curveStyle=True, colormap=True,
@@ -1114,7 +1117,7 @@ class DataView(PlotWindow):
                          control=True, position= [('X', lambda x, y: x),
                                                   ('Y', lambda x, y: y),
                                                   ('Data', self._zValue)],
-                         roi=False, mask=True, fit=True)
+                         roi=False, mask=True, fit=False)
         # """Widget displaying information"""
         # posInfo = [('X', lambda x, y: x),
         #            ('Y', lambda x, y: y),
@@ -1124,13 +1127,16 @@ class DataView(PlotWindow):
         posInfo = [('X', lambda x, y: x),
                    ('Y', lambda x, y: y),
                    ('Data', self._zValue)]
-        # self.plotWindow = PlotWindow(backend=None, resetzoom=True,
-        #                              autoScale=True, logScale=True,
-        #                              grid=False, curveStyle=True, colormap=True,
-        #                              aspectRatio=True, yInverted=True,
-        #                              copy=True, save=True, print_=True,
-        #                              control=True, position=posInfo,
-        #                              roi=False, mask=True, fit=True)
+        # custom fitmanager fit action
+        if fitmanager is None:
+            fitmanager = FitManager()
+        if not len(fitmanager.theories):
+            fitmanager.loadtheories(fittheories)
+        fitAction = CustomFitAction(self, parent=self, fitmanager=fitmanager)
+        self.fitAction = self.group.addAction(fitAction)
+        self.fitAction.setVisible(True)
+        self.addAction(self.fitAction)
+        self._toolbar.addAction(fitAction)
         self.roiManager = RegionOfInterestManager(self)
         self.roiManager.setColor('pink')
         self.roiManager.sigRoiAdded.connect(self.updateAddedRegionOfInterest)
@@ -1407,22 +1413,29 @@ class FunctionListWidget(qt.QWidget):
     #         self.decorator = ''
     #         self.docstring = '
 
+# TODO finish this
+class CustomFitAction(FitAction):
+    """Custom QAction to open a :class:`FitWidget` and set its data to the
+    active curve if any, or to the first curve.
 
-class FileTable(qt.QTableWidget):
-    directory = ''
-    file_extension = '.nxs'
-    fileSelectedChanged = qt.pyqtSignal(list)
-    emptyCellFile = None
-    darkFile = None
-    emptyBeamFile = None
-    maskFile = None
-    trashFiles = []
-    treatedFiles = []
+    :param plot: :class:`.PlotWidget` instance on which to operate
+    :param parent: See :class:`QAction`
+    """
 
-    def __init__(self, parent=None):
-        # nexus icon : view-nexus.png dans bibli silx
-        # edf icon (handmade) : edf.png
-        super(FileTable, self).__init__(parent=parent)
+    def __init__(self, plot, parent=None, fitmanager=None):
+
+        super(CustomFitAction, self).__init__(plot, parent=parent)
+        self.fitmanager = fitmanager
+
+    def _createToolWindow(self):
+        # import done here rather than at module level to avoid circular import
+        # FitWidget -> BackgroundWidget -> PlotWindow -> actions -> fit -> FitWidget
+        from silx.gui.fit.FitWidget import FitWidget
+
+        window = FitWidget(parent=self.plot, fitmngr=self.fitmanager)
+        window.setWindowFlags(qt.Qt.Dialog)
+        window.sigFitWidgetSignal.connect(self.handle_signal)
+        return window
 
 
 if __name__ == "__main__":
