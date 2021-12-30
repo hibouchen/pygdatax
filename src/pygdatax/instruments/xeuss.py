@@ -2,9 +2,6 @@ import fabio
 import nexusformat.nexus as nx
 import numpy as np
 from pygdatax import nxlib, flib
-import typing
-import os
-
 
 
 @nxlib.treatment_function(new_entry=False)
