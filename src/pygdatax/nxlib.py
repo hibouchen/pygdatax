@@ -207,90 +207,124 @@ def build_nexus_from_edf(filename):
 
     return root
 
-# def build_rxnexus_from_edf(fileList, directbeam, outputFile):
-#     fileObj = fabio.open(fileList[0])
-#     header = fileObj.header
-#     root = nx.NXroot()
-#     root.attrs['default'] = 'entry0'
-#     root.attrs['NX_class'] = b'NXroot'
-#     entry = nx.NXentry()
-#     entry.title = nx.NXfield(value=header['title'])
-#     entry.run = nx.NXfield(value=header['run'])
-#     entry.definition = nx.NXfield(definition='NXsas')
-#     entry.attrs['default'] = 'data'
-#     entry.attrs['version'] = '1.0'
-#     entry.title = nx.NXfield(value=header['title'])
-#     entry.run = nx.NXfield(value=header['run'])
-#     entry.definition = nx.NXfield(definition='RX_Xeuss')
-#     # building instrument
-#     instrument = nx.NXinstrument(description='Xeuss')
-#     y_gap = float(header['s2bot']) + float(header['s2top'])
-#     x_gap = float(header['s2hr']) + float(header['s2hl'])
-#     # intrument/aperture
-#     aperture = nx.NXslit(x_gap=nx.NXfield(x_gap, attrs={'units': 'mm'}),
-#                          y_gap=nx.NXfield(y_gap, attrs={'units': 'mm'}))
-#     # TO DO : find good distance
-#     collimator = nx.NXcollimator(length=nx.NXfield(1200, units='mm'),
-#                                  distance=nx.NXfield(20, units='mm'),
-#                                  s1bot=nx.NXfield(float(header['s1bot']), attrs={'units': 'mm'}),
-#                                  s1top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
-#                                  s1hl=nx.NXfield(float(header['s1hl']), attrs={'units': 'mm'}),
-#                                  s1hr=nx.NXfield(float(header['s1hr']), attrs={'units': 'mm'}),
-#                                  s2bot=nx.NXfield(float(header['s1bot']), attrs={'units': 'mm'}),
-#                                  s2top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
-#                                  s2hl=nx.NXfield(float(header['s2hl']), attrs={'units': 'mm'}),
-#                                  s2hr=nx.NXfield(float(header['s2hr']), attrs={'units': 'mm'}))
-#     # instrument/detector
-#     dist = float(header['SampleDistance']) * 1000
-#     detx = float(header['detx'])
-#     detz = float(header['detz'])
-#     pixSize1 = float(header['PSize_1']) * 1000
-#     pixSize2 = float(header['PSize_2']) * 1000
-#     x0 = float(header['Center_1'])
-#     y0 = float(header['Center_2'])
-#     detector = nx.NXdetector(data=fileObj.data,
-#                              distance=nx.NXfield(dist, attrs={'units': 'mm'}),
-#                              x_position=nx.NXfield(detx, attrs={'units': 'mm'}),
-#                              y_position=nx.NXfield(detz, attrs={'units': 'mm'}),
-#                              beam_center_x=nx.NXfield(x0, attrs={'units': 'pixel'}),
-#                              beam_center_y=nx.NXfield(y0, attrs={'units': 'pixel'}),
-#                              x_pixel_size=nx.NXfield(pixSize1, attrs={'units': 'mm'}),
-#                              y_pixel_size=nx.NXfield(pixSize2, attrs={'units': 'mm'}),
-#                              description='Pilatus 1M',
-#                              pixel_mask_applied=False,
-#                              pixel_mask=np.zeros_like(fileObj.data))
-#     # instrument/source
-#     wvl = float(header['WaveLength']) * 1e10
-#     sizeX = float(header['s1hr']) + float(header['s1hl'])
-#     sizeY = float(header['s1bot']) + float(header['s1top'])
-#     source = nx.NXsource(description='genix3D', radiation='x-ray',
-#                          incident_wavelength=nx.NXfield(wvl, attrs={'units': 'angstrom'}),
-#                          incident_wavelength_spread=0,
-#                          beam_size_x=nx.NXfield(sizeX, attrs={'units': 'mm'}),
-#                          beam_size_y=nx.NXfield(sizeY, attrs={'units': 'mm'}),
-#                          flux=nx.NXfield(float(header['pilai1']), attrs={'units': '1/s'}))
-#     entry.instrument = instrument
-#     entry.instrument.insert(detector)
-#     entry.instrument.insert(aperture)
-#     entry.instrument.insert(collimator)
-#     entry.instrument.insert(source)
+def build_rxnexus_from_edf(fileList, directBeamFile, outputFile,
+                           offset=0, length=20):
+    fileObj = fabio.open(fileList[0])
+    header = fileObj.header
+    root = nx.NXroot()
+    root.attrs['default'] = 'raw_data'
+    root.attrs['NX_class'] = b'NXroot'
+    entry = nx.NXentry()
+    entry.title = nx.NXfield(value=header['title'])
+    entry.run = nx.NXfield(value=header['run'])
+    entry.attrs['default'] = 'data'
+    entry.attrs['version'] = '1.0'
+    entry.title = nx.NXfield(value=header['title'])
+    entry.run = nx.NXfield(value=header['run'])
+    entry.definition = nx.NXfield(definition='RX_Xeuss')
+    # building instrument
+    instrument = nx.NXinstrument(description='Xeuss')
+    y_gap = float(header['s2bot']) + float(header['s2top'])
+    x_gap = float(header['s2hr']) + float(header['s2hl'])
+    # intrument/aperture
+    aperture = nx.NXslit(x_gap=nx.NXfield(x_gap, attrs={'units': 'mm'}),
+                         y_gap=nx.NXfield(y_gap, attrs={'units': 'mm'}))
+    # TO DO : find good distance
+    collimator = nx.NXcollimator(length=nx.NXfield(1200, units='mm'),
+                                 distance=nx.NXfield(20, units='mm'),
+                                 s1bot=nx.NXfield(float(header['s1bot']), attrs={'units': 'mm'}),
+                                 s1top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
+                                 s1hl=nx.NXfield(float(header['s1hl']), attrs={'units': 'mm'}),
+                                 s1hr=nx.NXfield(float(header['s1hr']), attrs={'units': 'mm'}),
+                                 s2bot=nx.NXfield(float(header['s1bot']), attrs={'units': 'mm'}),
+                                 s2top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
+                                 s2hl=nx.NXfield(float(header['s2hl']), attrs={'units': 'mm'}),
+                                 s2hr=nx.NXfield(float(header['s2hr']), attrs={'units': 'mm'}))
+    # instrument/detector
+    dist = float(header['SampleDistance']) * 1000
+    detx = float(header['detx'])
+    detz = float(header['detz'])
+    pixSize1 = float(header['PSize_1']) * 1000
+    pixSize2 = float(header['PSize_2']) * 1000
+    x0 = float(header['Center_1'])
+    y0 = float(header['Center_2'])
+    detector = nx.NXdetector(data=fileObj.data,
+                             distance=nx.NXfield(dist, attrs={'units': 'mm'}),
+                             x_position=nx.NXfield(detx, attrs={'units': 'mm'}),
+                             y_position=nx.NXfield(detz, attrs={'units': 'mm'}),
+                             beam_center_x=nx.NXfield(x0, attrs={'units': 'pixel'}),
+                             beam_center_y=nx.NXfield(y0, attrs={'units': 'pixel'}),
+                             x_pixel_size=nx.NXfield(pixSize1, attrs={'units': 'mm'}),
+                             y_pixel_size=nx.NXfield(pixSize2, attrs={'units': 'mm'}),
+                             description='Pilatus 1M',
+                             pixel_mask_applied=False,
+                             pixel_mask=np.zeros_like(fileObj.data))
+    # instrument/source
+    wvl = float(header['WaveLength']) * 1e10
+    sizeX = float(header['s1hr']) + float(header['s1hl'])
+    sizeY = float(header['s1bot']) + float(header['s1top'])
+    source = nx.NXsource(description='genix3D', radiation='x-ray',
+                         incident_wavelength=nx.NXfield(wvl, attrs={'units': 'angstrom'}),
+                         incident_wavelength_spread=0,
+                         beam_size_x=nx.NXfield(sizeX, attrs={'units': 'mm'}),
+                         beam_size_y=nx.NXfield(sizeY, attrs={'units': 'mm'}),
+                         flux=nx.NXfield(float(header['pilai1']), attrs={'units': '1/s'}))
+    entry.instrument = instrument
+    entry.instrument.insert(detector)
+    entry.instrument.insert(aperture)
+    entry.instrument.insert(collimator)
+    entry.instrument.insert(source)
 #
-#     sample = nx.NXsample(sample_name=header['Comment'],
-#                          thickness=nx.NXfield(1.0, attrs={'units': 'mm'}),
-#                          transmission=float(header['pilroi1']),
-#                          x_position=nx.NXfield(float(header['x']), attrs={'units': 'mm'}),
-#                          y_position=nx.NXfield(float(header['z']), attrs={'units': 'mm'}),
-#                          # om=nx.NXfield(float(header['om']), attrs={'units': 'deg'}),
-#                          phi=nx.NXfield(float(header['phi']), attrs={'units': 'deg'}),
-#                          rx=nx.NXfield(float(header['rx']), attrs={'units': 'deg'}),
-#                          ry=nx.NXfield(float(header['ry']), attrs={'units': 'deg'}),
-#                          temperature=nx.NXfield(float(header['Temperature']),
-#                                                 attrs={'units': '°C'}),
-#                          count_time=nx.NXfield(float(header['count_time']),
-#                                                attrs={'units': 's'}),
-#                          description=header['Comment']
-#                          )
-#     entry.insert(sample)
+    sample = nx.NXsample(sample_name=header['Comment'],
+                         length=nx.NXfield(float(length), attrs={'units': 'mm'}),
+                         x_position=nx.NXfield(float(header['x']), attrs={'units': 'mm'}),
+                         y_position=nx.NXfield(float(header['z']), attrs={'units': 'mm'}),
+                         om=nx.NXfield(np.zeros(len(fileList))), attrs={'units': 'deg'},
+                         phi=nx.NXfield(float(header['phi']), attrs={'units': 'deg'}),
+                         rx=nx.NXfield(float(header['rx']), attrs={'units': 'deg'}),
+                         ry=nx.NXfield(float(header['ry']), attrs={'units': 'deg'}),
+                         temperature=nx.NXfield(float(header['Temperature']), attrs={'units': '°C'}),
+                         count_time=nx.NXfield(np.zeros(len(fileList)), attrs={'units': 's'}),
+                         description=header['Comment'],
+                         offset=nx.NXfield(float(offset), attrs={'units': 'deg'})
+                         )
+    entry.insert(sample)
+    nFile = len(fileList)
+    data = np.empty((nFile, fileObj.data.shape[0], fileObj.data.shape[1]))
+    om = np.empty(nFile)
+    count_time = np.empty(nFile)
+    for i in range(nFile):
+        fileObj = fabio.open(fileList[i])
+        header = fileObj.header
+        data[i, :, :] = fileObj.data
+        count_time[i] = float(header['count_time'])
+        om[i] = float(header['om'])
+    entry.image_stack = nx.NXdata(nx.NXfield(data, name='data'))
+    sample.count_time.nxdata = count_time
+    sample.om.nxdata = om
+    # directBeam
+    db_entry = nx.NXsubentry()
+    dbFileobj = fabio.open(directBeamFile)
+    header = dbFileobj.header
+    db_entry.count_time = nx.NXfield(float(header['count_time']), attrs={'units':'s'})
+    db_entry.data = nx.NXdata(nx.NXfield(dbFileobj.data, name='data'))
+    db_entry.x0 = nx.NXfield(float(header['Center_1']), attrs={'units': 'pixel'})
+    db_entry.y0 = nx.NXfield(float(header['Center_2']), attrs={'units': 'pixel'})
+    db_entry.roi_width = nx.NXfield(20, attrs={'units': 'pixel'})
+    db_entry.roi_height = nx.NXfield(10, attrs={'units': 'pixel'})
+    entry.direct_beam = db_entry
+
+
+    #save entry0
+    entry.attrs['default'] = 'image_stack'
+    root.raw_data = entry
+    try:
+        root.save(outputFile, mode='w')
+        root.close()
+    except NeXusError:
+        print('error')
+
+    return root
 #     entry.data = nx.NXdata(attrs={'interpretation': b"image",
 #                                   'signal': "data"})
 #     root.entry0 = entry
@@ -446,7 +480,8 @@ def function_performed(root, function_name):
 
 
 @decorator.decorator
-def treatment_function(func, new_entry=True, output_file=False, *args, **kwargs):
+def treatment_function(func, new_entry=True, output_file=False,
+                       target_entry=None, *args, **kwargs):
     """
     decorator for nexus file treatment function. The new_entry keyword argument define if the treated data shall be
     stored in a new NXentry (True) or not (False). If the nexus file present only one entry ('entry0'),
@@ -500,6 +535,35 @@ def treatment_function(func, new_entry=True, output_file=False, *args, **kwargs)
                                              )
     return result
 
+
+@decorator.decorator
+def rxtreatment_function(func, output_file=False, *args, **kwargs):
+    """
+    decorator for nexus file treatment functionfor x ray reflectivity on xeuss.
+    Args:
+        func (object): treament function handle
+        output_file (bool): creat a new file, the function does not modify
+        *args: treatment function arguments
+        **kwargs: treatment fucntion keyword arguments
+
+    Returns:
+        The output of the function called
+
+    """
+    if output_file:
+        result = func(*args, **kwargs)
+    else:
+        file = args[0]
+        root = loadfile(file, mode='rw')
+        with root.nxfile:
+            # check if function is already performed
+            # if nr.function_performed(root, func.__name__):
+            #     print('function ' + func.__name__ + ' already performed.')
+            #     return
+            args = list(args)
+            args.pop(0)
+            result = func(root, *args, **kwargs)
+    return result
 
 def get_processed_entry_key(root, function):
     """
@@ -566,8 +630,43 @@ def save_as_txt(filename):
 
 
 if __name__ == '__main__':
-    from pygdatax.instruments import xeuss
+    # folder = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH10_10_1_pos1'
+    # directeamFile = 'TH1_10_1000_pos1_0_54362.edf'
+    # fileList = []
+    # for file in os.listdir(folder):
+    #     if file.endswith(".edf"):
+    #         fileList.append(os.path.join(folder, file))
+    # fileList.sort()
+    # fileList.pop(0)
+    #
+    # root = build_rxnexus_from_edf(fileList, os.path.join(folder, directeamFile),
+    #                               os.path.join(folder, 'TH1_10_1000_pos1.nxs'))
 
-    file = '/home/achennev/Documents/xeuss/aniso_annie/2020-10-12-AB_0_52293.nxs'
-    root = nx.nxload(file, mode='r')
-    print(get_processed_entry_key(root, xeuss.azimutal_integration2D))
+    ############################################################################
+    # pos1
+    ############################################################################
+    folder = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/ps6k_10gpl_THFPGMEA_bis_pos1'
+    fileList = []
+    for file in os.listdir(folder):
+        if file.endswith(".edf"):
+            fileList.append(os.path.join(folder, file))
+    fileList.sort()
+    directeamFile = fileList.pop(0)
+    root = build_rxnexus_from_edf(fileList, directeamFile,
+                                  os.path.join(folder, 'PS6k_10gpl_THFPGMEA_bis_pos1.nxs'))
+    root.close()
+    ############################################################################
+    # pos2
+    ############################################################################
+    folder = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/wafer_nue_pos2'
+    # directeamFile = 'TH10_10_1_pos2_0_54964.edf'
+    fileList = []
+    for file in os.listdir(folder):
+        if file.endswith(".edf"):
+            fileList.append(os.path.join(folder, file))
+    fileList.sort()
+    directeamFile = fileList.pop(-1)
+    root = build_rxnexus_from_edf(fileList, directeamFile,
+                                  os.path.join(folder, 'wafer_nue_pos2.nxs'))
+
+    root.close()
