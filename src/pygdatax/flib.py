@@ -260,6 +260,161 @@ def qMapWithResol(data_shape, x0, y0, x1, x2, y1, y2, dc, distance,
     return qx, qy, qz, dqx, dqy, dqz
 
 
+def sumSpec(m, om, distance, x0,y0, roi_width, roi_height, pixelSize=0.172):
+    """
+    Sum specular intensity over the detector data over a ROI that is placed accroding to incidient angle.
+    Args:
+        m: detector data 2D array
+        om: incident angle in degree
+        distance: sample to detector distance in mm
+        x0: horizontal beam center [pixel]
+        y0: vertical beam center [pixel]
+        roi_width: pixel width of the roi
+        roi_height: pixel height of the roi
+        pixelSize: size of on pixel in mm
+
+    Returns:
+        count: sum over the roi
+    """
+    #    center integration recatngle on direct beam
+    x1 = x0 - roi_width / 2
+    y1 = y0 - roi_height / 2
+    x2 = x0 + roi_width / 2
+    y2 = y0 + roi_height/ 2
+    #    Shift integration box according to om and distance
+    disp = np.tan(2 * np.pi * om / 180) * distance / pixelSize
+    y1 -= disp
+    y2 -= disp
+    # if the roi is not perfectly centered on a pixel corner, we add the sum of the border pixel weigthed by
+    # the covered area
+    # cropM = crop_image(m, [x1, y1, x2, y2])
+    # count = cropM.sum()
+    count = sum_over_roi(m, [x1, y1, x2, y2])
+    return count
+
+
+def getSpecularPostion(m, x0, y0, roi_width, roi_height, om, distance,
+                       pixelSize=0.172, extraHeight=60, extraWidth=60):
+    """
+    Find the position of the maximum intensity pixel around the theoretical roi plus n extra size in order to
+    decrease errors.
+    Args:
+        m: 2D array detector data
+        x0: horizontal beam center in pixel
+        y0: vertical beam center in pixel
+        roi_width: width of the roi in pixel
+        roi_heigth: heigth of the roi in pixel
+        om: incident angle in deg
+        distance: sample to detector distance in mm
+        pixelSize: in mm
+        extraHeight: extra roi heigth to find the max position
+        extraWidth: extra roi heigth to find the max position
+
+    Returns:
+        xMax: horizontal positon of the maximum intensity
+        yMax: vertical position of the maximum intensity
+
+    """
+    x1 = x0 - roi_width/2 - extraWidth/2
+    y1 = y0 - roi_height/2 - extraHeight/2
+    x2 = x0 + roi_width/2 + extraWidth/2
+    y2 = y0 + roi_height/2 + extraHeight/2
+    disp = np.tan(2 * np.pi * om / 180) * distance / pixelSize
+    y2 -= disp
+    y1 -= disp
+    cropM = crop_image(m, [x1, y1, x2, y2])
+    try:
+        specPos = cropM.argmax()
+        specPos = np.unravel_index(specPos, cropM.shape)
+    except:
+        specPos = [0, 0]
+    #    r=-(specPos[0]-center[1]+disp)*pixelSize
+    pos = [0, 0]
+    pos[1] = (y1 + specPos[0])
+    pos[0] = (x1 + specPos[1])
+    #    specPos=(intRect[2]+specPos[0])
+    return pos
+
+
+def get_roi(x0, y0, roi_width, roi_height):
+    """
+    Compute [X1,Y1,X2,Y2] coordinates of a roi defined by its center and sizes
+    Args:
+        x0: horizontal roi center
+        y0: vertical roi center
+        roi_width:
+        roi_height:
+
+    Returns:
+
+    """
+    x1 = x0 - roi_width / 2
+    y1 = y0 - roi_height / 2
+    x2 = x0 + roi_width / 2
+    y2 = y0 + roi_height / 2
+    return [x1, y1, x2, y2]
+
+
+def roi_is_on_gap(x0, y0, roi_width, roi_height, theta, distance, pixelSize=0.172):
+    x1, y1, x2, y2 = get_roi(x0, y0, roi_width, roi_height)
+    disp = np.tan(2 * np.pi * theta / 180) * distance / pixelSize
+    y2 -= disp
+    y1 -= disp
+    gap_position = [[195, 211], [407, 423], [619, 635], [831, 847]]
+    answer = False
+    for gap in gap_position:
+        if gap[0] <= y1 <= gap[1]:
+            answer = True
+            break
+        if gap[0] <= y2 <= gap[1]:
+            answer = True
+            break
+    return answer
+
+
+def sum_over_roi(image, corners):
+    """
+
+        Args:
+            image: 2D array
+            corners: [x1,Y1, X2, Y2] (bottom left and top right corners)
+        Returns:
+
+    """
+    x1 = corners[0]
+    y1 = corners[1]
+    x2 = corners[2]
+    y2 = corners[3]
+
+    if y1.is_integer():
+        j1 = int(y1)
+    else:
+        j1 = int(y1) + 1
+
+    j2 = int(y2)
+
+    if x1.is_integer():
+        i1 = int(x1)
+    else:
+        i1 = int(x1) + 1
+
+    i2 = int(x2)
+    centerImage = image[j1:j2, i1:i2]
+    sumCenter = centerImage.sum()
+
+    bottomBorder = image[int(y1):j1, i1:i2]
+    sumBottom = bottomBorder.sum()*(j1-y1)
+
+    topBorder = image[j2:int(y2)+1, i1:i2]
+    sumTop = topBorder.sum()*(y2-j2)
+
+    # leftBorder = image[j1:j2, int(x1):i1]
+    # sumLeft = leftBorder.sum()*(i1-x1)
+    #
+    # rightBorder = image[j1:j2, i2:i1]
+    # sumRigth = rightBorder.sum()*(i1-x1)
+    result = sumCenter + sumTop + sumBottom
+    return result
 
 if __name__ == '__main__':
    import matplotlib.pyplot as plt
@@ -272,5 +427,6 @@ if __name__ == '__main__':
    dqsurq2 = (((2*qx*dqx)**2+2*(2*qy*dqy)**2+(2*qz*dqz)**2))**0.5
    # plt.imshow(dqsurq2, norm=colors.LogNorm())
 
-   plt.imshow(dqy/qy,norm=colors.LogNorm())
+   plt.imshow(dqy/qy, norm=colors.LogNorm())
    plt.show()
+
