@@ -11,7 +11,7 @@ def find_direct_beam(m, corners=None):
     else:
         cropM = crop_image(m, corners)
         centerCrop = ndimage.measurements.center_of_mass(cropM, index='int')
-        center = [centerCrop[0] + corners[2], centerCrop[1] + corners[0]]
+        center = [centerCrop[0] + corners[1], centerCrop[1] + corners[0]]
     return list(reversed(center))
 
 
@@ -280,8 +280,8 @@ def sumSpec(m, om, distance, x0,y0, roi_width, roi_height, pixelSize=0.172):
     x1 = x0 - roi_width / 2
     y1 = y0 - roi_height / 2
     x2 = x0 + roi_width / 2
-    y2 = y0 + roi_height/ 2
-    #    Shift integration box according to om and distance
+    y2 = y0 + roi_height / 2
+    #    Shift integration box according to omega and distance
     disp = np.tan(2 * np.pi * om / 180) * distance / pixelSize
     y1 -= disp
     y2 -= disp
@@ -326,14 +326,13 @@ def getSpecularPostion(m, x0, y0, roi_width, roi_height, om, distance,
     try:
         specPos = cropM.argmax()
         specPos = np.unravel_index(specPos, cropM.shape)
+        # specPos = find_direct_beam(m, [x1, y1, x2, y2])
     except:
         specPos = [0, 0]
-    #    r=-(specPos[0]-center[1]+disp)*pixelSize
     pos = [0, 0]
     pos[1] = (y1 + specPos[0])
     pos[0] = (x1 + specPos[1])
-    #    specPos=(intRect[2]+specPos[0])
-    return pos
+    return pos[0], pos[1]
 
 
 def get_roi(x0, y0, roi_width, roi_height):
