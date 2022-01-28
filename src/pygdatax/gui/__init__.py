@@ -1128,6 +1128,7 @@ class DataView(PlotWindow):
                    ('Y', lambda x, y: y),
                    ('Data', self._zValue)]
         # custom fitmanager fit action
+
         if fitmanager is None:
             fitmanager = FitManager()
         if not len(fitmanager.theories):
@@ -1137,6 +1138,7 @@ class DataView(PlotWindow):
         self.fitAction.setVisible(True)
         self.addAction(self.fitAction)
         self._toolbar.addAction(fitAction)
+
         self.roiManager = RegionOfInterestManager(self)
         self.roiManager.setColor('pink')
         self.roiManager.sigRoiAdded.connect(self.updateAddedRegionOfInterest)
@@ -1441,6 +1443,9 @@ class CustomFitAction(FitAction):
 if __name__ == "__main__":
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
     from pygdatax.instruments import sansllb
+    from silx.gui.fit import FitWidget
+    from silx.math.fit import FitManager
+    from numpy import tan, deg2rad
     app = qt.QApplication([])
     # splash_pix = qt.QPixmap('/home/achennev/python/pygdatax/src/pygdatax/resources/empty_cell.png')
     #
@@ -1450,18 +1455,30 @@ if __name__ == "__main__":
     # app.processEvents()
     #
     warnings.filterwarnings("ignore", category=mplDeprecation)
-    ##################################################################
-    # window = SaxsUtily()
-    # window.show()
-    # folder = '/home/achennev/Bureau/PIL pour tiago/PIL NP/2021-07-21_TOC'
-    # window.fileSurvey.directoryLineEdit.setText(folder)
-    ####################################################################
-    # test 3 detector view
-    #####################################################################
-    w = DataView3Dectectors()
-    ############################################################################
-    w = FunctionListWidget(module=sansllb)
-    # w.set_function_decription(moduledescription.FunctionDescription(sansllb.make_reduction_package))
+
+    def fit_distance_and_offset(x, distance, offset):
+        """
+        fitting function for the specular postion
+        Args:
+            x: goniometer position in degree
+            distance: sample to detector distance
+            offset: goniometer offset in degree
+
+        Returns:
+
+        """
+        # 0.172 is the pixel size in mm
+        return tan(2 * deg2rad(x - offset)) * distance / 0.172
+
+
+    fitm = FitManager()
+    # FITMANAGER.loadtheories(fittheories)
+    fitm.addtheory("fun2",
+                   function=fit_distance_and_offset,
+                   parameters=["distance", "offset"]
+                   )
+    # w = FitWidget(fitmngr=fitm)
+    w = DataView(fitmanager=fitm)
     w.show()
     # w.get_commandLine()
 

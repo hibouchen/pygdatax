@@ -1,11 +1,40 @@
-from silx.gui import qt
-from silx.gui.plot.StackView import StackView, StackViewMainWindow
+from silx.gui import qt, hdf5
+from silx.math.fit import fittheories
+from silx.math.fit import FitManager, FitTheory
+from silx.gui.plot.items.roi import RectangleROI, CrossROI
+from silx.gui.widgets.FrameBrowser import HorizontalSliderWithBrowser
 from pygdatax.icons import getQIcon
 import os
 from pathlib import Path
 import fabio
 from pygdatax import nxlib, gui
 from pygdatax.instruments import xeussrx
+from numpy import tan, deg2rad
+
+
+def fit_distance_and_offset(x, distance, offset):
+    """
+    fitting function for the specular postion
+    Args:
+        x: goniometer position in degree
+        distance: sample to detector distance
+        offset: goniometer offset in degree
+
+    Returns:
+
+    """
+    # 0.172 is the pixel size in mm
+    return tan(2*deg2rad(x-offset))*distance / 0.172
+
+FITMANAGER = FitManager()
+FITMANAGER.loadtheories(fittheories)
+FITMANAGER.addtheory("specular position",
+                     function=fit_distance_and_offset,
+                     parameters=["distance", "offset"])
+
+
+
+
 
 def get_edf_rx_description(filepath):
     des = []
@@ -34,6 +63,7 @@ class EdfRxFileTable(qt.QTableWidget):
         self.setColumnCount(4)
         self.setRowCount(4)
         self.setSelectionBehavior(qt.QAbstractItemView.SelectRows)
+        self.setSelectionMode(qt.QAbstractItemView.SingleSelection)
         self.setHorizontalHeaderLabels(['File', 'comment', 'om (deg))', 'counting time'])
         self.currentItemChanged.connect(self.on_selectionChanged)
         self.setContextMenuPolicy(qt.Qt.CustomContextMenu)
@@ -52,7 +82,7 @@ class EdfRxFileTable(qt.QTableWidget):
             # l.sort()
             fileList = []
             for item in l:
-                if os.path.splitext(item)[1] == self.file_extension:
+                if item.endswith(self.file_extension):
                     fileList.append(item)
             # self.clearContents()
             self.setRowCount(len(fileList))
@@ -147,35 +177,36 @@ class EdfRxFileTable(qt.QTableWidget):
 
 
 class EdfRxTreatmentWidget(qt.QWidget):
-    edfSelectionChanged = qt.pyqtSignal(str)
+    fileSelectedChanged = qt.pyqtSignal(str, list)
     treatementClicked = qt.pyqtSignal()
     treatementPerformed = qt.pyqtSignal()
+    roiChanged = qt.pyqtSignal(list)
 
     def __init__(self, parent=None):
         super(EdfRxTreatmentWidget, self).__init__(parent=parent)
         # directory selector
         self.directoryLineEdit = qt.QLineEdit(parent=self)
         self.directoryPickerButton = qt.QPushButton()
-        self.directoryPickerButton.setIcon(getQIcon('direcrtory.ico'))
+        self.directoryPickerButton.setIcon(getQIcon('directory.ico'))
         self.refreshButton = qt.QPushButton()
         self.refreshButton.setIcon(getQIcon('refresh.ico'))
         # file table
         self.table = EdfRxFileTable(parent=self)
         # beam center coordinates
-        self.x0LineEdit = qt.QLineEdit()
-        self.y0LineEdit = qt.QLineEdit()
+        self.x0LineEdit = qt.QLineEdit('566')
+        self.y0LineEdit = qt.QLineEdit('906')
         # sample to detector distance
-        self.distanceLineEdit = qt.QLineEdit()
+        self.distanceLineEdit = qt.QLineEdit('1214')
         # define the angular offset in deg
         self.offsetLineEdit = qt.QLineEdit('0')
         # roi dimension
-        self.roiWidthLineEdit = qt.QLineEdit('20')
+        self.roiWidthLineEdit = qt.QLineEdit('40')
         self.roiWidthLineEdit.setValidator(qt.QIntValidator())
-        self.roiHeightLineEdit = qt.QLineEdit('5')
+        self.roiHeightLineEdit = qt.QLineEdit('20')
         self.roiHeightLineEdit.setValidator(qt.QIntValidator())
 
         # button to treat data
-        self.treatButton = qt.QPushButton('treat selected')
+        self.treatButton = qt.QPushButton('treat')
         self.treatButton.setIcon(getQIcon('gear.ico'))
         self.treatButton.setToolTip('Compute reflectivity spectra')
         # parameter form layout
@@ -201,10 +232,49 @@ class EdfRxTreatmentWidget(qt.QWidget):
         # connect signals
         self.directoryLineEdit.textChanged.connect(self.set_directory)
         self.directoryPickerButton.clicked.connect(self.choose_directory)
-        # self.table.fileSelectedChanged.connect(self.on_file_selected)
+        self.table.fileSelectedChanged.connect(self.on_selectionChanged)
         self.treatButton.clicked.connect(self.treat)
+        # parameter signal
+        self.x0LineEdit.textChanged.connect(self.on_parameters_changed)
+        self.y0LineEdit.textChanged.connect(self.on_parameters_changed)
+        self.distanceLineEdit.textChanged.connect(self.on_parameters_changed)
+        self.offsetLineEdit.textChanged.connect(self.on_parameters_changed)
+        self.roiWidthLineEdit.textChanged.connect(self.on_parameters_changed)
+        self.roiHeightLineEdit.textChanged.connect(self.on_parameters_changed)
+
+    def on_parameters_changed(self):
+        row = self.table.currentRow()
+        if row >=0:
+            params = self.get_parameters()
+            file = self.table.item(row, 0).text()
+            path = os.path.join(self.table.directory, file)
+            if path == self.table.directBeamFile:
+                omega = 0
+                offset = 0
+            else:
+                omega = float(self.table.item(row, 2).text())
+                offset = params['offset']
+            # building roi
+            try:
+                x1 = params['x0'] - params['roi_width'] / 2
+                x2 = params['x0'] + params['roi_width'] / 2
+                y1 = params['y0'] - params['roi_height'] / 2
+                y2 = params['y0'] + params['roi_height'] / 2
+                disp = tan(2 * deg2rad(omega - offset)) * params['distance'] / 0.172
+                y1 -= disp
+                y2 -= disp
+                roi = [x1, y1, x2, y2]
+            except TypeError:
+                roi = 4 * [None]
+            self.roiChanged.emit(roi)
 
     def treat(self):
+        # msg = qt.QMessageBox()
+        # msg.setIcon(qt.QMessageBox.Information)
+        # msg.setText("treatment running")
+        # msg.setStandardButtons(qt.QMessageBox.NoButton)
+        # msg.setWindowModality(qt.Qt.NonModal)
+        # msg.show()
         self.treatementClicked.emit()
         try:
             x0 = float(self.x0LineEdit.text())
@@ -258,13 +328,172 @@ class EdfRxTreatmentWidget(qt.QWidget):
         # else:
 
         basedir = os.path.expanduser("~")
-        # print(basedir)
         fname = qt.QFileDialog.getExistingDirectory(self, 'Select data directory', directory=basedir,
                                                     options=qt.QFileDialog.DontUseNativeDialog)
         if fname:
             self.directoryLineEdit.setText(fname)
             # self.edfTab.table.setDirectory(fname)
             # self.nxsTab.setDirectory(fname)
+
+    def on_selectionChanged(self):
+        row = self.table.currentRow()
+        if row >= 0:
+            params = self.get_parameters()
+            file = self.table.item(row, 0).text()
+            path = os.path.join(self.table.directory, file)
+            if path == self.table.directBeamFile:
+                omega = 0
+                offset = 0
+            else:
+                omega = float(self.table.item(row, 2).text())
+                offset = params['offset']
+            # building roi
+            try:
+                x1 = params['x0'] - params['roi_width']/2
+
+                x2 = params['x0'] + params['roi_width'] / 2
+                y1 = params['y0'] - params['roi_height'] / 2
+                y2 = params['y0'] + params['roi_height'] / 2
+                disp = tan(2*deg2rad(omega-offset))*params['distance'] / 0.172
+                y1 -= disp
+                y2 -= disp
+                roi = [x1, y1, x2, y2]
+            except TypeError:
+                roi = 4*[None]
+            self.fileSelectedChanged.emit(path, roi)
+
+    def get_parameters(self):
+        params = {}
+        try:
+            params['x0'] = float(self.x0LineEdit.text())
+        except ValueError:
+            params['x0'] = None
+        try:
+            params['y0'] = float(self.y0LineEdit.text())
+        except ValueError:
+            params['y0'] = None
+        try:
+            params['offset'] = float(self.offsetLineEdit.text())
+        except ValueError:
+            params['offset'] = 0
+        try:
+            params['distance'] = float(self.distanceLineEdit.text())
+        except ValueError:
+            params['distance'] = None
+        try:
+            params['roi_width'] = float(self.roiWidthLineEdit.text())
+        except ValueError:
+            params['roi_width'] = None
+        try:
+            params['roi_height'] = float(self.roiHeightLineEdit.text())
+        except ValueError:
+            params['roi_height'] = None
+
+        return params
+
+
+class EdfViewerRX(gui.DataView):
+
+    def __init__(self):
+        super(EdfViewerRX, self).__init__(fitmanager=None)
+
+    def displayEdf(self, file):
+        dataObj = fabio.open(file)
+        data = dataObj.data
+        self.addImage(data)
+
+    def displayRoi(self, roi):
+        # display roi of interation
+        if roi == 4 * [None]:
+            return
+        self.roiManager.disconnect()
+        roisList = self.roiManager.getRois()
+        for r in roisList:
+            self.roiManager.removeRoi(r)
+        currentRoi = RectangleROI()
+        currentRoi.setGeometry(origin=[roi[0], roi[1]], size=[roi[2] - roi[0], roi[3] - roi[1]])
+        self.roiManager.addRoi(currentRoi)
+        self.roiManager.sigRoiAdded.connect(self.updateAddedRegionOfInterest)
+
+
+class NexusRXTreeWidget(qt.QWidget):
+    operationPerformed = qt.pyqtSignal()
+    selectedNodeChanged = qt.pyqtSignal(list)
+
+    def __init__(self):
+        super(NexusRXTreeWidget, self).__init__()
+        """Silx HDF5 TreeView"""
+        self.treeview = hdf5.Hdf5TreeView(self)
+        treemodel = hdf5.Hdf5TreeModel(self.treeview,
+                                       ownFiles=True
+                                       )
+        # treemodel.sigH5pyObjectLoaded.connect(self.__h5FileLoaded)
+        # treemodel.sigH5pyObjectRemoved.connect(self.__h5FileRemoved)
+        # treemodel.sigH5pyObjectSynchronized.connect(self.__h5FileSynchonized)
+        treemodel.setDatasetDragEnabled(False)
+        # self.treeview.setModel(treemodel)
+        self.__treeModelSorted = gui.hdf5.NexusSortFilterProxyModel(self.treeview)
+        self.__treeModelSorted.setSourceModel(treemodel)
+        self.__treeModelSorted.sort(0, qt.Qt.AscendingOrder)
+        self.__treeModelSorted.setSortCaseSensitivity(qt.Qt.CaseInsensitive)
+        self.treeview.setModel(self.__treeModelSorted)
+        self.treeview.setSelectionMode(qt.QAbstractItemView.ExtendedSelection)
+        # layout
+        # hlayout.addWidget(self.sync_btn)
+        vlayout = qt.QVBoxLayout()
+        vlayout.addWidget(self.treeview)
+        self.setLayout(vlayout)
+
+        # connect signals
+        # self.sync_btn.clicked.connect(self.sync_all)
+        self.treeview.selectionModel().selectionChanged.connect(self.on_tree_selection)
+
+    def load_files(self, files):
+        model = self.treeview.findHdf5TreeModel()
+        model.clear()
+        for file in files:
+            model.insertFile(file, row=-1)
+        self.treeview.expandToDepth(0)
+
+    def sync_all(self):
+        model = self.treeview.findHdf5TreeModel()
+        nrow = model.rowCount()
+
+        for n in range(nrow):
+            index = model.index(n, 0, qt.QModelIndex())
+            node = model.nodeFromIndex(index)
+            filename = node.obj.filename
+            model.removeH5pyObject(node.obj)
+            model.insertFile(filename, row=n)
+        self.treeview.expandToDepth(0)
+        self.operationPerformed.emit()
+
+    def on_tree_selection(self):
+        selected = list(self.treeview.selectedH5Nodes())
+        self.selectedNodeChanged.emit(selected)
+
+
+class NexusRxViewer(gui.DataView):
+
+    def __init__(self, parent=None):
+        super(NexusRxViewer, self).__init__(fitmanager=FITMANAGER)
+        self._browser_label = qt.QLabel("image index :")
+        central_widget = self.centralWidget()
+        self._browser = HorizontalSliderWithBrowser(self)
+        layout = central_widget.layout()
+        layout.addWidget(self._browser)
+        central_widget.setLayout(layout)
+        self._browser.hide()
+        self.stack = None
+
+    def displayStack(self, nxstack):
+        shape = nxstack.shape
+        self.stack = nxstack
+        self._browser.setMinimum(0)
+        self._browser.setMaximum(shape[2])
+        self._browser.setValue(0)
+        self._browser.show()
+        self.addImage(nxstack.nxsignal[:, :, 0])
 
 class XeussRxMainWindow(qt.QMainWindow):
     """
@@ -277,10 +506,24 @@ class XeussRxMainWindow(qt.QMainWindow):
 
     def __init__(self):
         super(XeussRxMainWindow, self).__init__()
-        self.plotWindow = gui.DataView()
+        self.plotWindow = EdfViewerRX()
         self.edfWidget = EdfRxTreatmentWidget(parent=self)
-        self.nxsWidget = gui.NexusFileTable(parent=self)
+        # self.nxsWidget = gui.NexusFileTable(parent=self)
 
+        layout = qt.QHBoxLayout()
+        layout.addWidget(self.edfWidget)
+        layout.addWidget(self.plotWindow)
+        main_panel = qt.QWidget(self)
+        main_panel.setLayout(layout)
+        self.setCentralWidget(main_panel)
+        # self.setLayout(layout)
+        # connect signals
+        self.edfWidget.fileSelectedChanged.connect(self.plot)
+        self.edfWidget.roiChanged.connect(self.plotWindow.displayRoi)
+
+    def plot(self, file, roi):
+        self.plotWindow.displayEdf(file)
+        self.plotWindow.displayRoi(roi)
 
 
 if __name__ == '__main__':
@@ -296,7 +539,12 @@ if __name__ == '__main__':
 
 
     app = qt.QApplication([])
-    w = EdfRxTreatmentWidget()
+    # w = EdfRxTreatmentWidget()
+    # w.directoryLineEdit.setText('/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH1_10_1000_pos1')
+    w = XeussRxMainWindow()
+    w.edfWidget.directoryLineEdit.setText('/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH1_10_1000_pos1')
+    # w = EdfViewerRX()
+    # w = NexusRxViewer()
     w.show()
     result = app.exec_()
     app.deleteLater()

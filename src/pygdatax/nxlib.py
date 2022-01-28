@@ -5,6 +5,7 @@ Created on Wed Jul  3 12:37:16 2019
 
 @author: achennev
 """
+from builtins import dict
 
 import nexusformat.nexus as nx
 from nexusformat.nexus.tree import NeXusError
@@ -206,6 +207,152 @@ def build_nexus_from_edf(filename):
         #     print('something else')
 
     return root
+
+
+def build_rxnexus_from_directory(directory, offset=None, length=20, distance=None):
+    fileList = [os.path.join(directory, file) for file in os.listdir(directory) if file.endswith('.edf')]
+    fileList.sort()
+    fileObj = fabio.open(fileList[0])
+    header = fileObj.header
+    root = nx.NXroot()
+    root.attrs['default'] = 'raw_data'
+    root.attrs['NX_class'] = b'NXroot'
+    entry = nx.NXentry()
+    entry.title = nx.NXfield(value=header['title'])
+    entry.run = nx.NXfield(value=header['run'])
+    entry.attrs['default'] = 'data'
+    entry.attrs['version'] = '1.0'
+    entry.title = nx.NXfield(value=header['title'])
+    entry.run = nx.NXfield(value=header['run'])
+    entry.definition = nx.NXfield(definition='RX_Xeuss')
+    # building instrument
+    instrument = nx.NXinstrument(description='Xeuss')
+    y_gap = float(header['s2bot']) + float(header['s2top'])
+    x_gap = float(header['s2hr']) + float(header['s2hl'])
+    # intrument/aperture
+    aperture = nx.NXslit(x_gap=nx.NXfield(x_gap, attrs={'units': 'mm'}),
+                         y_gap=nx.NXfield(y_gap, attrs={'units': 'mm'}))
+    # TO DO : find good distance
+    collimator = nx.NXcollimator(length=nx.NXfield(1200, units='mm'),
+                                 distance=nx.NXfield(200, units='mm'),
+                                 s1bot=nx.NXfield(float(header['s1bot']), attrs={'units': 'mm'}),
+                                 s1top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
+                                 s1hl=nx.NXfield(float(header['s1hl']), attrs={'units': 'mm'}),
+                                 s1hr=nx.NXfield(float(header['s1hr']), attrs={'units': 'mm'}),
+                                 s2bot=nx.NXfield(float(header['s1bot']), attrs={'units': 'mm'}),
+                                 s2top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
+                                 s2hl=nx.NXfield(float(header['s2hl']), attrs={'units': 'mm'}),
+                                 s2hr=nx.NXfield(float(header['s2hr']), attrs={'units': 'mm'}))
+    # instrument/detector
+    if distance:
+        dist = distance
+    else:
+        dist = float(header['SampleDistance']) * 1000
+    detx = float(header['detx'])
+    detz = float(header['detz'])
+    pixSize1 = float(header['PSize_1']) * 1000
+    pixSize2 = float(header['PSize_2']) * 1000
+    # x0 = float(header['Center_1'])
+    # y0 = float(header['Center_2'])
+    if detz == 0:
+        x0 = 566.5
+        y0 = 913.5
+    else:
+        x0 = 566.5
+        y0 = 991.5
+    detector = nx.NXdetector(data=fileObj.data,
+                             distance=nx.NXfield(dist, attrs={'units': 'mm'}),
+                             x_position=nx.NXfield(detx, attrs={'units': 'mm'}),
+                             y_position=nx.NXfield(detz, attrs={'units': 'mm'}),
+                             beam_center_x=nx.NXfield(x0, attrs={'units': 'pixel'}),
+                             beam_center_y=nx.NXfield(y0, attrs={'units': 'pixel'}),
+                             x_pixel_size=nx.NXfield(pixSize1, attrs={'units': 'mm'}),
+                             y_pixel_size=nx.NXfield(pixSize2, attrs={'units': 'mm'}),
+                             description='Pilatus 1M',
+                             pixel_mask_applied=False,
+                             pixel_mask=np.zeros_like(fileObj.data))
+    # instrument/source
+    wvl = float(header['WaveLength']) * 1e10
+    sizeX = float(header['s1hr']) + float(header['s1hl'])
+    sizeY = float(header['s1bot']) + float(header['s1top'])
+    source = nx.NXsource(description='genix3D', radiation='x-ray',
+                         incident_wavelength=nx.NXfield(wvl, attrs={'units': 'angstrom'}),
+                         incident_wavelength_spread=0,
+                         beam_size_x=nx.NXfield(sizeX, attrs={'units': 'mm'}),
+                         beam_size_y=nx.NXfield(sizeY, attrs={'units': 'mm'}),
+                         flux=nx.NXfield(float(header['pilai1']), attrs={'units': '1/s'}))
+    entry.instrument = instrument
+    entry.instrument.insert(detector)
+    entry.instrument.insert(aperture)
+    entry.instrument.insert(collimator)
+    entry.instrument.insert(source)
+    #
+    nFile = len(fileList)
+    sample = nx.NXsample(sample_name=header['Comment'],
+                         length=nx.NXfield(float(length), attrs={'units': 'mm'}),
+                         x_position=nx.NXfield(float(header['x']), attrs={'units': 'mm'}),
+                         y_position=nx.NXfield(float(header['z']), attrs={'units': 'mm'}),
+                         om=nx.NXfield(np.zeros(nFile-1)), attrs={'units': 'deg'},
+                         phi=nx.NXfield(float(header['phi']), attrs={'units': 'deg'}),
+                         rx=nx.NXfield(float(header['rx']), attrs={'units': 'deg'}),
+                         ry=nx.NXfield(float(header['ry']), attrs={'units': 'deg'}),
+                         temperature=nx.NXfield(float(header['Temperature']), attrs={'units': '°C'}),
+                         count_time=nx.NXfield(np.zeros(nFile-1), attrs={'units': 's'}),
+                         description=header['Comment'],
+                         offset=nx.NXfield(float(0), attrs={'units': 'deg'})
+                         )
+    entry.insert(sample)
+    nFile = len(fileList)
+    data = np.empty((nFile-1, fileObj.data.shape[0], fileObj.data.shape[1]))
+    om = np.empty(nFile-1)
+    count_time = np.empty(nFile-1)
+    directBeamFile = None
+    j = 0
+    for i in range(nFile):
+        fileObj = fabio.open(fileList[i])
+        header = fileObj.header
+        if float(header['bsx']) == 0:
+            data[j, :, :] = fileObj.data
+            count_time[j] = float(header['count_time'])
+            om[j] = float(header['om'])
+            j += 1
+        else:
+            directBeamFile = fileList[i]
+    entry.image_stack = nx.NXdata(nx.NXfield(data, name='data'))
+    sample.count_time.nxdata = count_time
+    sample.om.nxdata = om
+    # set offset to the given one or take the frist omega as 0
+    if offset is None:
+        sample.offset = np.min(om)
+    else:
+        sample.offset = offset
+
+    # directBeam
+    db_entry = nx.NXsubentry()
+    db_entry.attrs['default'] = 'data'
+    dbFileobj = fabio.open(directBeamFile)
+    header = dbFileobj.header
+    db_entry.count_time = nx.NXfield(float(header['count_time']), attrs={'units': 's'})
+    db_entry.data = nx.NXdata(nx.NXfield(dbFileobj.data, name='data'))
+    db_entry.x0 = nx.NXfield(float(header['Center_1']), attrs={'units': 'pixel'})
+    db_entry.y0 = nx.NXfield(float(header['Center_2']), attrs={'units': 'pixel'})
+    db_entry.roi_width = nx.NXfield(40, attrs={'units': 'pixel'})
+    db_entry.roi_height = nx.NXfield(30, attrs={'units': 'pixel'})
+    entry.direct_beam = db_entry
+
+    # save entry0
+    # entry.attrs['default'] = 'image_stack'
+    root.raw_data = entry
+    outputFile = os.path.join(os.path.dirname(directory), os.path.basename(directory) + '.nxs')
+    try:
+        root.save(outputFile, mode='w')
+        root.close()
+    except NeXusError:
+        print('error')
+
+    return outputFile
+
+
 
 def build_rxnexus_from_edf(fileList, directBeamFile, outputFile,
                            offset=0, length=20):
@@ -563,7 +710,9 @@ def rxtreatment_function(func, output_file=False, *args, **kwargs):
             args = list(args)
             args.pop(0)
             result = func(root, *args, **kwargs)
+        # root.close()
     return result
+
 
 def get_processed_entry_key(root, function):
     """
@@ -645,7 +794,7 @@ if __name__ == '__main__':
     ############################################################################
     # pos1
     ############################################################################
-    folder = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/ps6k_10gpl_THFPGMEA_bis_pos1'
+    folder = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/wafer_nue_pos1'
     fileList = []
     for file in os.listdir(folder):
         if file.endswith(".edf"):
@@ -653,20 +802,31 @@ if __name__ == '__main__':
     fileList.sort()
     directeamFile = fileList.pop(0)
     root = build_rxnexus_from_edf(fileList, directeamFile,
-                                  os.path.join(folder, 'PS6k_10gpl_THFPGMEA_bis_pos1.nxs'))
+                                  os.path.join(folder, 'wafer_nue_pos1.nxs'))
     root.close()
-    ############################################################################
-    # pos2
-    ############################################################################
-    folder = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/wafer_nue_pos2'
-    # directeamFile = 'TH10_10_1_pos2_0_54964.edf'
+    # ############################################################################
+    # # pos2
+    # ############################################################################
+    # folder = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/wafer_nue_pos2'
+    # # directeamFile = 'TH10_10_1_pos2_0_54964.edf'
+    # fileList = []
+    # for file in os.listdir(folder):
+    #     if file.endswith(".edf"):
+    #         fileList.append(os.path.join(folder, file))
+    # fileList.sort()
+    # directeamFile = fileList.pop(-1)
+    # root = build_rxnexus_from_edf(fileList, directeamFile,
+    #                               os.path.join(folder, 'wafer_nue_pos2.nxs'))
+    #
+    # root.close()
+
+    folder = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/wafer_nue_pos1'
     fileList = []
     for file in os.listdir(folder):
         if file.endswith(".edf"):
             fileList.append(os.path.join(folder, file))
     fileList.sort()
-    directeamFile = fileList.pop(-1)
+    directeamFile = fileList.pop(0)
     root = build_rxnexus_from_edf(fileList, directeamFile,
-                                  os.path.join(folder, 'wafer_nue_pos2.nxs'))
-
+                                  os.path.join(folder, 'wafer_nue_pos1.nxs'))
     root.close()
