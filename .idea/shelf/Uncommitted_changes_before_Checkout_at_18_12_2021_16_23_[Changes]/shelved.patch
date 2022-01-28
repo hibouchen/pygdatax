@@ -1,0 +1,18 @@
+Index: src/pygdatax.egg-info/PKG-INFO
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>Metadata-Version: 2.1\nName: pygdatax\nVersion: 0.1.6\nSummary: Python Based Progamme for SAXS data treatment on XEUSS diffractometer\nHome-page: UNKNOWN\nAuthor: achennev\nAuthor-email: alexis.chenneviere@cea.fr\nLicense: UNKNOWN\nPlatform: UNKNOWN\nRequires-Python: >=3.6\n\nUNKNOWN\n\n
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/src/pygdatax.egg-info/PKG-INFO b/src/pygdatax.egg-info/PKG-INFO
+--- a/src/pygdatax.egg-info/PKG-INFO	
++++ b/src/pygdatax.egg-info/PKG-INFO	
+@@ -1,6 +1,6 @@
+ Metadata-Version: 2.1
+ Name: pygdatax
+-Version: 0.1.6
++Version: 0.1.7
+ Summary: Python Based Progamme for SAXS data treatment on XEUSS diffractometer
+ Home-page: UNKNOWN
+ Author: achennev
