@@ -16,10 +16,6 @@ from pygdatax.instruments import xeuss
 import pygdatax.gui as gui
 
 
-
-
-
-
 class FileSurvey(qt.QWidget):
 
     def __init__(self):
