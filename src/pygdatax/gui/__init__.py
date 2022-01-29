@@ -10,6 +10,9 @@ from silx.gui import qt, colors
 from silx.gui.plot import PlotWindow, Profile, PlotWidget
 from silx .gui.plot.tools.roi import RegionOfInterestManager
 from silx.gui.plot.items.roi import RectangleROI, CrossROI
+from silx.gui.plot.actions.fit import FitAction
+from silx.gui.fit import FitWidget
+from silx.math.fit import FitManager, fittheories
 import silx.io as sio
 from silx.io.utils import is_group, is_dataset, is_file
 from silx.io.nxdata import is_NXroot_with_default_NXdata, get_default
@@ -1105,7 +1108,7 @@ class MultiLineCodeEditor(qt.QPlainTextEdit):
 
 class DataView(PlotWindow):
 
-    def __init__(self):
+    def __init__(self, fitmanager=None):
         super().__init__(backend=None, resetzoom=True,
                          autoScale=True, logScale=True,
                          grid=False, curveStyle=True, colormap=True,
@@ -1114,7 +1117,7 @@ class DataView(PlotWindow):
                          control=True, position= [('X', lambda x, y: x),
                                                   ('Y', lambda x, y: y),
                                                   ('Data', self._zValue)],
-                         roi=False, mask=True, fit=True)
+                         roi=False, mask=True, fit=False)
         # """Widget displaying information"""
         # posInfo = [('X', lambda x, y: x),
         #            ('Y', lambda x, y: y),
@@ -1124,13 +1127,18 @@ class DataView(PlotWindow):
         posInfo = [('X', lambda x, y: x),
                    ('Y', lambda x, y: y),
                    ('Data', self._zValue)]
-        # self.plotWindow = PlotWindow(backend=None, resetzoom=True,
-        #                              autoScale=True, logScale=True,
-        #                              grid=False, curveStyle=True, colormap=True,
-        #                              aspectRatio=True, yInverted=True,
-        #                              copy=True, save=True, print_=True,
-        #                              control=True, position=posInfo,
-        #                              roi=False, mask=True, fit=True)
+        # custom fitmanager fit action
+
+        if fitmanager is None:
+            fitmanager = FitManager()
+        if not len(fitmanager.theories):
+            fitmanager.loadtheories(fittheories)
+        fitAction = CustomFitAction(self, parent=self, fitmanager=fitmanager)
+        self.fitAction = self.group.addAction(fitAction)
+        self.fitAction.setVisible(True)
+        self.addAction(self.fitAction)
+        self._toolbar.addAction(fitAction)
+
         self.roiManager = RegionOfInterestManager(self)
         self.roiManager.setColor('pink')
         self.roiManager.sigRoiAdded.connect(self.updateAddedRegionOfInterest)
@@ -1407,27 +1415,37 @@ class FunctionListWidget(qt.QWidget):
     #         self.decorator = ''
     #         self.docstring = '
 
+# TODO finish this
+class CustomFitAction(FitAction):
+    """Custom QAction to open a :class:`FitWidget` and set its data to the
+    active curve if any, or to the first curve.
 
-class FileTable(qt.QTableWidget):
-    directory = ''
-    file_extension = '.nxs'
-    fileSelectedChanged = qt.pyqtSignal(list)
-    emptyCellFile = None
-    darkFile = None
-    emptyBeamFile = None
-    maskFile = None
-    trashFiles = []
-    treatedFiles = []
+    :param plot: :class:`.PlotWidget` instance on which to operate
+    :param parent: See :class:`QAction`
+    """
 
-    def __init__(self, parent=None):
-        # nexus icon : view-nexus.png dans bibli silx
-        # edf icon (handmade) : edf.png
-        super(FileTable, self).__init__(parent=parent)
+    def __init__(self, plot, parent=None, fitmanager=None):
+
+        super(CustomFitAction, self).__init__(plot, parent=parent)
+        self.fitmanager = fitmanager
+
+    def _createToolWindow(self):
+        # import done here rather than at module level to avoid circular import
+        # FitWidget -> BackgroundWidget -> PlotWindow -> actions -> fit -> FitWidget
+        from silx.gui.fit.FitWidget import FitWidget
+
+        window = FitWidget(parent=self.plot, fitmngr=self.fitmanager)
+        window.setWindowFlags(qt.Qt.Dialog)
+        window.sigFitWidgetSignal.connect(self.handle_signal)
+        return window
 
 
 if __name__ == "__main__":
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
     from pygdatax.instruments import sansllb
+    from silx.gui.fit import FitWidget
+    from silx.math.fit import FitManager
+    from numpy import tan, deg2rad
     app = qt.QApplication([])
     # splash_pix = qt.QPixmap('/home/achennev/python/pygdatax/src/pygdatax/resources/empty_cell.png')
     #
@@ -1437,18 +1455,30 @@ if __name__ == "__main__":
     # app.processEvents()
     #
     warnings.filterwarnings("ignore", category=mplDeprecation)
-    ##################################################################
-    # window = SaxsUtily()
-    # window.show()
-    # folder = '/home/achennev/Bureau/PIL pour tiago/PIL NP/2021-07-21_TOC'
-    # window.fileSurvey.directoryLineEdit.setText(folder)
-    ####################################################################
-    # test 3 detector view
-    #####################################################################
-    w = DataView3Dectectors()
-    ############################################################################
-    w = FunctionListWidget(module=sansllb)
-    # w.set_function_decription(moduledescription.FunctionDescription(sansllb.make_reduction_package))
+
+    def fit_distance_and_offset(x, distance, offset):
+        """
+        fitting function for the specular postion
+        Args:
+            x: goniometer position in degree
+            distance: sample to detector distance
+            offset: goniometer offset in degree
+
+        Returns:
+
+        """
+        # 0.172 is the pixel size in mm
+        return tan(2 * deg2rad(x - offset)) * distance / 0.172
+
+
+    fitm = FitManager()
+    # FITMANAGER.loadtheories(fittheories)
+    fitm.addtheory("fun2",
+                   function=fit_distance_and_offset,
+                   parameters=["distance", "offset"]
+                   )
+    # w = FitWidget(fitmngr=fitm)
+    w = DataView(fitmanager=fitm)
     w.show()
     # w.get_commandLine()
 

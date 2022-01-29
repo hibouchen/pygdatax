@@ -1,0 +1,264 @@
+Index: .idea/workspace.xml
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+><?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project version=\"4\">\n  <component name=\"AnalysisUIOptions\">\n    <option name=\"SCOPE_TYPE\" value=\"3\" />\n  </component>\n  <component name=\"ChangeListManager\">\n    <list default=\"true\" id=\"f4d8440a-d400-49c4-bce1-2a332ca28809\" name=\"Changes\" comment=\"- using decorator module for treament\">\n      <change beforePath=\"$PROJECT_DIR$/.idea/workspace.xml\" beforeDir=\"false\" afterPath=\"$PROJECT_DIR$/.idea/workspace.xml\" afterDir=\"false\" />\n      <change beforePath=\"$PROJECT_DIR$/src/pygdatax/inspectmodules.py\" beforeDir=\"false\" afterPath=\"$PROJECT_DIR$/src/pygdatax/inspectmodules.py\" afterDir=\"false\" />\n      <change beforePath=\"$PROJECT_DIR$/src/pygdatax/nxlib.py\" beforeDir=\"false\" afterPath=\"$PROJECT_DIR$/src/pygdatax/nxlib.py\" afterDir=\"false\" />\n      <change beforePath=\"$PROJECT_DIR$/src/pygdatax/sansllb.py\" beforeDir=\"false\" afterPath=\"$PROJECT_DIR$/src/pygdatax/sansllb.py\" afterDir=\"false\" />\n      <change beforePath=\"$PROJECT_DIR$/src/pygdatax/xeuss.py\" beforeDir=\"false\" afterPath=\"$PROJECT_DIR$/src/pygdatax/xeuss.py\" afterDir=\"false\" />\n    </list>\n    <option name=\"SHOW_DIALOG\" value=\"false\" />\n    <option name=\"HIGHLIGHT_CONFLICTS\" value=\"true\" />\n    <option name=\"HIGHLIGHT_NON_ACTIVE_CHANGELIST\" value=\"false\" />\n    <option name=\"LAST_RESOLUTION\" value=\"IGNORE\" />\n  </component>\n  <component name=\"FileTemplateManagerImpl\">\n    <option name=\"RECENT_TEMPLATES\">\n      <list>\n        <option value=\"Python Script\" />\n      </list>\n    </option>\n  </component>\n  <component name=\"Git.Settings\">\n    <option name=\"RECENT_BRANCH_BY_REPOSITORY\">\n      <map>\n        <entry key=\"$PROJECT_DIR$\" value=\"master\" />\n      </map>\n    </option>\n    <option name=\"RECENT_GIT_ROOT_PATH\" value=\"$PROJECT_DIR$\" />\n    <option name=\"UPDATE_TYPE\" value=\"REBASE\" />\n  </component>\n  <component name=\"GitSEFilterConfiguration\">\n    <file-type-list>\n      <filtered-out-file-type name=\"LOCAL_BRANCH\" />\n      <filtered-out-file-type name=\"REMOTE_BRANCH\" />\n      <filtered-out-file-type name=\"TAG\" />\n      <filtered-out-file-type name=\"COMMIT_BY_MESSAGE\" />\n    </file-type-list>\n  </component>\n  <component name=\"HighlightingSettingsPerFile\">\n    <setting file=\"file://$PROJECT_DIR$/src/pygdatax/gui_reflectivity.py\" root0=\"FORCE_HIGHLIGHTING\" />\n    <setting file=\"file://$PROJECT_DIR$/src/pygdatax/icons.py\" root0=\"FORCE_HIGHLIGHTING\" />\n    <setting file=\"file://$PROJECT_DIR$/src/pygdatax/flib.py\" root0=\"FORCE_HIGHLIGHTING\" />\n    <setting file=\"file://$PROJECT_DIR$/src/pygdatax/xeuss.py\" root0=\"FORCE_HIGHLIGHTING\" />\n    <setting file=\"file://$PROJECT_DIR$/src/pygdatax/gui_survey.py\" root0=\"FORCE_HIGHLIGHTING\" />\n    <setting file=\"file://$PROJECT_DIR$/requirements.txt\" root0=\"FORCE_HIGHLIGHTING\" />\n    <setting file=\"file://$PROJECT_DIR$/src/pygdatax/nxlib.py\" root0=\"FORCE_HIGHLIGHTING\" />\n    <setting file=\"file://$PROJECT_DIR$/setup.py\" root0=\"FORCE_HIGHLIGHTING\" />\n  </component>\n  <component name=\"ProjectId\" id=\"1wAkg2pWlvi9lVCIWzHthXtq1aT\" />\n  <component name=\"ProjectLevelVcsManager\" settingsEditedManually=\"true\" />\n  <component name=\"ProjectViewState\">\n    <option name=\"hideEmptyMiddlePackages\" value=\"true\" />\n    <option name=\"showLibraryContents\" value=\"true\" />\n    <option name=\"showMembers\" value=\"true\" />\n  </component>\n  <component name=\"PropertiesComponent\">\n    <property name=\"RunOnceActivity.OpenProjectViewOnStart\" value=\"true\" />\n    <property name=\"RunOnceActivity.ShowReadmeOnStart\" value=\"true\" />\n    <property name=\"TODO_SCOPE\" value=\"All Places\" />\n    <property name=\"last_opened_file_path\" value=\"$PROJECT_DIR$\" />\n    <property name=\"run.code.analysis.last.selected.profile\" value=\"aDefault\" />\n    <property name=\"settings.editor.selected.configurable\" value=\"com.jetbrains.python.configuration.PyIntegratedToolsModulesConfigurable\" />\n  </component>\n  <component name=\"RecentsManager\">\n    <key name=\"CopyFile.RECENT_KEYS\">\n      <recent name=\"$PROJECT_DIR$\" />\n      <recent name=\"$PROJECT_DIR$/src/pygdatax\" />\n    </key>\n    <key name=\"MoveFile.RECENT_KEYS\">\n      <recent name=\"$PROJECT_DIR$\" />\n      <recent name=\"$PROJECT_DIR$/src/pygdatax/resources\" />\n      <recent name=\"$PROJECT_DIR$/src/pygdatax\" />\n    </key>\n  </component>\n  <component name=\"RunManager\" selected=\"Python.inspectmodules\">\n    <configuration name=\"inspectmodules\" type=\"PythonConfigurationType\" factoryName=\"Python\" temporary=\"true\" nameIsGenerated=\"true\">\n      <module name=\"pygdatax\" />\n      <option name=\"INTERPRETER_OPTIONS\" value=\"\" />\n      <option name=\"PARENT_ENVS\" value=\"true\" />\n      <envs>\n        <env name=\"PYTHONUNBUFFERED\" value=\"1\" />\n      </envs>\n      <option name=\"SDK_HOME\" value=\"\" />\n      <option name=\"WORKING_DIRECTORY\" value=\"$PROJECT_DIR$/src/pygdatax\" />\n      <option name=\"IS_MODULE_SDK\" value=\"true\" />\n      <option name=\"ADD_CONTENT_ROOTS\" value=\"true\" />\n      <option name=\"ADD_SOURCE_ROOTS\" value=\"true\" />\n      <option name=\"SCRIPT_NAME\" value=\"$PROJECT_DIR$/src/pygdatax/inspectmodules.py\" />\n      <option name=\"PARAMETERS\" value=\"\" />\n      <option name=\"SHOW_COMMAND_LINE\" value=\"false\" />\n      <option name=\"EMULATE_TERMINAL\" value=\"false\" />\n      <option name=\"MODULE_MODE\" value=\"false\" />\n      <option name=\"REDIRECT_INPUT\" value=\"false\" />\n      <option name=\"INPUT_FILE\" value=\"\" />\n      <method v=\"2\" />\n    </configuration>\n    <configuration name=\"nxlib\" type=\"PythonConfigurationType\" factoryName=\"Python\" temporary=\"true\" nameIsGenerated=\"true\">\n      <module name=\"pygdatax\" />\n      <option name=\"INTERPRETER_OPTIONS\" value=\"\" />\n      <option name=\"PARENT_ENVS\" value=\"true\" />\n      <envs>\n        <env name=\"PYTHONUNBUFFERED\" value=\"1\" />\n      </envs>\n      <option name=\"SDK_HOME\" value=\"\" />\n      <option name=\"WORKING_DIRECTORY\" value=\"$PROJECT_DIR$/src/pygdatax\" />\n      <option name=\"IS_MODULE_SDK\" value=\"true\" />\n      <option name=\"ADD_CONTENT_ROOTS\" value=\"true\" />\n      <option name=\"ADD_SOURCE_ROOTS\" value=\"true\" />\n      <option name=\"SCRIPT_NAME\" value=\"$PROJECT_DIR$/src/pygdatax/nxlib.py\" />\n      <option name=\"PARAMETERS\" value=\"\" />\n      <option name=\"SHOW_COMMAND_LINE\" value=\"false\" />\n      <option name=\"EMULATE_TERMINAL\" value=\"false\" />\n      <option name=\"MODULE_MODE\" value=\"false\" />\n      <option name=\"REDIRECT_INPUT\" value=\"false\" />\n      <option name=\"INPUT_FILE\" value=\"\" />\n      <method v=\"2\" />\n    </configuration>\n    <configuration name=\"sansllb\" type=\"PythonConfigurationType\" factoryName=\"Python\" temporary=\"true\" nameIsGenerated=\"true\">\n      <module name=\"pygdatax\" />\n      <option name=\"INTERPRETER_OPTIONS\" value=\"\" />\n      <option name=\"PARENT_ENVS\" value=\"true\" />\n      <envs>\n        <env name=\"PYTHONUNBUFFERED\" value=\"1\" />\n      </envs>\n      <option name=\"SDK_HOME\" value=\"\" />\n      <option name=\"WORKING_DIRECTORY\" value=\"$PROJECT_DIR$/src/pygdatax\" />\n      <option name=\"IS_MODULE_SDK\" value=\"true\" />\n      <option name=\"ADD_CONTENT_ROOTS\" value=\"true\" />\n      <option name=\"ADD_SOURCE_ROOTS\" value=\"true\" />\n      <option name=\"SCRIPT_NAME\" value=\"$PROJECT_DIR$/src/pygdatax/sansllb.py\" />\n      <option name=\"PARAMETERS\" value=\"\" />\n      <option name=\"SHOW_COMMAND_LINE\" value=\"false\" />\n      <option name=\"EMULATE_TERMINAL\" value=\"false\" />\n      <option name=\"MODULE_MODE\" value=\"false\" />\n      <option name=\"REDIRECT_INPUT\" value=\"false\" />\n      <option name=\"INPUT_FILE\" value=\"\" />\n      <method v=\"2\" />\n    </configuration>\n    <configuration name=\"test\" type=\"PythonConfigurationType\" factoryName=\"Python\" temporary=\"true\" nameIsGenerated=\"true\">\n      <module name=\"pygdatax\" />\n      <option name=\"INTERPRETER_OPTIONS\" value=\"\" />\n      <option name=\"PARENT_ENVS\" value=\"true\" />\n      <envs>\n        <env name=\"PYTHONUNBUFFERED\" value=\"1\" />\n      </envs>\n      <option name=\"SDK_HOME\" value=\"\" />\n      <option name=\"WORKING_DIRECTORY\" value=\"$PROJECT_DIR$/src/pygdatax\" />\n      <option name=\"IS_MODULE_SDK\" value=\"true\" />\n      <option name=\"ADD_CONTENT_ROOTS\" value=\"true\" />\n      <option name=\"ADD_SOURCE_ROOTS\" value=\"true\" />\n      <option name=\"SCRIPT_NAME\" value=\"$PROJECT_DIR$/src/pygdatax/test.py\" />\n      <option name=\"PARAMETERS\" value=\"\" />\n      <option name=\"SHOW_COMMAND_LINE\" value=\"false\" />\n      <option name=\"EMULATE_TERMINAL\" value=\"false\" />\n      <option name=\"MODULE_MODE\" value=\"false\" />\n      <option name=\"REDIRECT_INPUT\" value=\"false\" />\n      <option name=\"INPUT_FILE\" value=\"\" />\n      <method v=\"2\" />\n    </configuration>\n    <configuration name=\"test\" type=\"PythonConfigurationType\" factoryName=\"Python\" temporary=\"true\" nameIsGenerated=\"true\">\n      <module name=\"pygdatax\" />\n      <option name=\"INTERPRETER_OPTIONS\" value=\"\" />\n      <option name=\"PARENT_ENVS\" value=\"true\" />\n      <envs>\n        <env name=\"PYTHONUNBUFFERED\" value=\"1\" />\n      </envs>\n      <option name=\"SDK_HOME\" value=\"\" />\n      <option name=\"WORKING_DIRECTORY\" value=\"$PROJECT_DIR$/src/pygdatax\" />\n      <option name=\"IS_MODULE_SDK\" value=\"true\" />\n      <option name=\"ADD_CONTENT_ROOTS\" value=\"true\" />\n      <option name=\"ADD_SOURCE_ROOTS\" value=\"true\" />\n      <option name=\"SCRIPT_NAME\" value=\"$PROJECT_DIR$/src/pygdatax/test.py\" />\n      <option name=\"PARAMETERS\" value=\"\" />\n      <option name=\"SHOW_COMMAND_LINE\" value=\"false\" />\n      <option name=\"EMULATE_TERMINAL\" value=\"false\" />\n      <option name=\"MODULE_MODE\" value=\"false\" />\n      <option name=\"REDIRECT_INPUT\" value=\"false\" />\n      <option name=\"INPUT_FILE\" value=\"\" />\n      <method v=\"2\" />\n    </configuration>\n    <configuration name=\"xeuss\" type=\"PythonConfigurationType\" factoryName=\"Python\" temporary=\"true\" nameIsGenerated=\"true\">\n      <module name=\"pygdatax\" />\n      <option name=\"INTERPRETER_OPTIONS\" value=\"\" />\n      <option name=\"PARENT_ENVS\" value=\"true\" />\n      <envs>\n        <env name=\"PYTHONUNBUFFERED\" value=\"1\" />\n      </envs>\n      <option name=\"SDK_HOME\" value=\"\" />\n      <option name=\"WORKING_DIRECTORY\" value=\"$PROJECT_DIR$/src/pygdatax\" />\n      <option name=\"IS_MODULE_SDK\" value=\"true\" />\n      <option name=\"ADD_CONTENT_ROOTS\" value=\"true\" />\n      <option name=\"ADD_SOURCE_ROOTS\" value=\"true\" />\n      <option name=\"SCRIPT_NAME\" value=\"$PROJECT_DIR$/src/pygdatax/xeuss.py\" />\n      <option name=\"PARAMETERS\" value=\"\" />\n      <option name=\"SHOW_COMMAND_LINE\" value=\"false\" />\n      <option name=\"EMULATE_TERMINAL\" value=\"false\" />\n      <option name=\"MODULE_MODE\" value=\"false\" />\n      <option name=\"REDIRECT_INPUT\" value=\"false\" />\n      <option name=\"INPUT_FILE\" value=\"\" />\n      <method v=\"2\" />\n    </configuration>\n    <recent_temporary>\n      <list>\n        <item itemvalue=\"Python.inspectmodules\" />\n        <item itemvalue=\"Python.xeuss\" />\n        <item itemvalue=\"Python.test\" />\n        <item itemvalue=\"Python.sansllb\" />\n        <item itemvalue=\"Python.nxlib\" />\n      </list>\n    </recent_temporary>\n  </component>\n  <component name=\"SpellCheckerSettings\" RuntimeDictionaries=\"0\" Folders=\"0\" CustomDictionaries=\"0\" DefaultDictionary=\"application-level\" UseSingleDictionary=\"true\" transferred=\"true\" />\n  <component name=\"TaskManager\">\n    <task active=\"true\" id=\"Default\" summary=\"Default task\">\n      <changelist id=\"f4d8440a-d400-49c4-bce1-2a332ca28809\" name=\"Changes\" comment=\"\" />\n      <created>1627908894319</created>\n      <option name=\"number\" value=\"Default\" />\n      <option name=\"presentableId\" value=\"Default\" />\n      <updated>1627908894319</updated>\n    </task>\n    <task id=\"LOCAL-00046\" summary=\"- add right click for treatment function&#10;- add nxs table view for 2D data\">\n      <created>1630683165642</created>\n      <option name=\"number\" value=\"00046\" />\n      <option name=\"presentableId\" value=\"LOCAL-00046\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1630683165642</updated>\n    </task>\n    <task id=\"LOCAL-00047\" summary=\"- add right click for treatment function&#10;- add nxs table view for 2D data\">\n      <created>1630683258394</created>\n      <option name=\"number\" value=\"00047\" />\n      <option name=\"presentableId\" value=\"LOCAL-00047\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1630683258394</updated>\n    </task>\n    <task id=\"LOCAL-00048\" summary=\"- add right click for treatment function&#10;- add nxs table view for 2D data\">\n      <created>1630683325034</created>\n      <option name=\"number\" value=\"00048\" />\n      <option name=\"presentableId\" value=\"LOCAL-00048\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1630683325034</updated>\n    </task>\n    <task id=\"LOCAL-00049\" summary=\"- add toolips\">\n      <created>1631106012108</created>\n      <option name=\"number\" value=\"00049\" />\n      <option name=\"presentableId\" value=\"LOCAL-00049\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1631106012108</updated>\n    </task>\n    <task id=\"LOCAL-00050\" summary=\"- treat only the selected edf&#10;- show files in directory browsers&#10;- fixed code editor height\">\n      <created>1632487854638</created>\n      <option name=\"number\" value=\"00050\" />\n      <option name=\"presentableId\" value=\"LOCAL-00050\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632487854639</updated>\n    </task>\n    <task id=\"LOCAL-00051\" summary=\"- save and load treatmet parameters&#10;- copy nxs file path to clip board\">\n      <created>1632493333556</created>\n      <option name=\"number\" value=\"00051\" />\n      <option name=\"presentableId\" value=\"LOCAL-00051\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632493333556</updated>\n    </task>\n    <task id=\"LOCAL-00052\" summary=\"-add new version number\">\n      <created>1632565319757</created>\n      <option name=\"number\" value=\"00052\" />\n      <option name=\"presentableId\" value=\"LOCAL-00052\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632565319757</updated>\n    </task>\n    <task id=\"LOCAL-00053\" summary=\"-add new version number\">\n      <created>1632684410535</created>\n      <option name=\"number\" value=\"00053\" />\n      <option name=\"presentableId\" value=\"LOCAL-00053\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632684410536</updated>\n    </task>\n    <task id=\"LOCAL-00054\" summary=\"-add new class dataview&#10;- delete _zvale method in SaxsUtility class&#10;- add roi button to toolbar\">\n      <created>1632693098932</created>\n      <option name=\"number\" value=\"00054\" />\n      <option name=\"presentableId\" value=\"LOCAL-00054\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632693098932</updated>\n    </task>\n    <task id=\"LOCAL-00055\" summary=\"-add new class dataview&#10;- delete _zvale method in SaxsUtility class&#10;- add roi button to toolbar\">\n      <created>1632742291314</created>\n      <option name=\"number\" value=\"00055\" />\n      <option name=\"presentableId\" value=\"LOCAL-00055\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632742291319</updated>\n    </task>\n    <task id=\"LOCAL-00056\" summary=\"- update screenshot\">\n      <created>1632744396941</created>\n      <option name=\"number\" value=\"00056\" />\n      <option name=\"presentableId\" value=\"LOCAL-00056\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632744396941</updated>\n    </task>\n    <task id=\"LOCAL-00057\" summary=\"- update screenshot\">\n      <created>1632744835091</created>\n      <option name=\"number\" value=\"00057\" />\n      <option name=\"presentableId\" value=\"LOCAL-00057\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632744835091</updated>\n    </task>\n    <task id=\"LOCAL-00058\" summary=\"- update screenshot\">\n      <created>1632744842870</created>\n      <option name=\"number\" value=\"00058\" />\n      <option name=\"presentableId\" value=\"LOCAL-00058\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632744842871</updated>\n    </task>\n    <task id=\"LOCAL-00059\" summary=\"- update screenshot\">\n      <created>1632744859605</created>\n      <option name=\"number\" value=\"00059\" />\n      <option name=\"presentableId\" value=\"LOCAL-00059\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632744859605</updated>\n    </task>\n    <task id=\"LOCAL-00060\" summary=\"- update screenshot\">\n      <created>1632760632177</created>\n      <option name=\"number\" value=\"00060\" />\n      <option name=\"presentableId\" value=\"LOCAL-00060\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632760632177</updated>\n    </task>\n    <task id=\"LOCAL-00061\" summary=\"- fixed config file loading\">\n      <created>1632922632894</created>\n      <option name=\"number\" value=\"00061\" />\n      <option name=\"presentableId\" value=\"LOCAL-00061\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632922632901</updated>\n    </task>\n    <task id=\"LOCAL-00062\" summary=\"- fixed config file loading\">\n      <created>1632922640073</created>\n      <option name=\"number\" value=\"00062\" />\n      <option name=\"presentableId\" value=\"LOCAL-00062\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1632922640073</updated>\n    </task>\n    <task id=\"LOCAL-00063\" summary=\"-  removing useless comment\">\n      <created>1633354123042</created>\n      <option name=\"number\" value=\"00063\" />\n      <option name=\"presentableId\" value=\"LOCAL-00063\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1633354123042</updated>\n    </task>\n    <task id=\"LOCAL-00064\" summary=\"-  removing useless comment\">\n      <created>1633355012446</created>\n      <option name=\"number\" value=\"00064\" />\n      <option name=\"presentableId\" value=\"LOCAL-00064\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1633355012446</updated>\n    </task>\n    <task id=\"LOCAL-00065\" summary=\"-  removing useless comment\">\n      <created>1633434625171</created>\n      <option name=\"number\" value=\"00065\" />\n      <option name=\"presentableId\" value=\"LOCAL-00065\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1633434625172</updated>\n    </task>\n    <task id=\"LOCAL-00066\" summary=\"-  première tentative pour un gui en reflectivité\">\n      <created>1633434739342</created>\n      <option name=\"number\" value=\"00066\" />\n      <option name=\"presentableId\" value=\"LOCAL-00066\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1633434739342</updated>\n    </task>\n    <task id=\"LOCAL-00067\" summary=\"-  nothin soecial\">\n      <created>1634639369235</created>\n      <option name=\"number\" value=\"00067\" />\n      <option name=\"presentableId\" value=\"LOCAL-00067\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1634639369236</updated>\n    </task>\n    <task id=\"LOCAL-00068\" summary=\"-  fixed bad completion for resu function\">\n      <created>1635417272994</created>\n      <option name=\"number\" value=\"00068\" />\n      <option name=\"presentableId\" value=\"LOCAL-00068\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1635417272995</updated>\n    </task>\n    <task id=\"LOCAL-00069\" summary=\"-  test copy path with windows path\">\n      <created>1635422495296</created>\n      <option name=\"number\" value=\"00069\" />\n      <option name=\"presentableId\" value=\"LOCAL-00069\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1635422495297</updated>\n    </task>\n    <task id=\"LOCAL-00070\" summary=\"-  2D resu function undergoing\">\n      <created>1636457816200</created>\n      <option name=\"number\" value=\"00070\" />\n      <option name=\"presentableId\" value=\"LOCAL-00070\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1636457816201</updated>\n    </task>\n    <task id=\"LOCAL-00071\" summary=\"-  2D resu function undergoing\">\n      <created>1636536404395</created>\n      <option name=\"number\" value=\"00071\" />\n      <option name=\"presentableId\" value=\"LOCAL-00071\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1636536404395</updated>\n    </task>\n    <task id=\"LOCAL-00072\" summary=\"-  fixed resolution problem during 2D reduction\">\n      <created>1636536899152</created>\n      <option name=\"number\" value=\"00072\" />\n      <option name=\"presentableId\" value=\"LOCAL-00072\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1636536899152</updated>\n    </task>\n    <task id=\"LOCAL-00073\" summary=\"-  fixed resolution problem during 2D reduction\">\n      <created>1636538322690</created>\n      <option name=\"number\" value=\"00073\" />\n      <option name=\"presentableId\" value=\"LOCAL-00073\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1636538322690</updated>\n    </task>\n    <task id=\"LOCAL-00074\" summary=\"-  add sans llb to the library\">\n      <created>1636540883034</created>\n      <option name=\"number\" value=\"00074\" />\n      <option name=\"presentableId\" value=\"LOCAL-00074\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1636540883034</updated>\n    </task>\n    <task id=\"LOCAL-00075\" summary=\"-  add sans llb to the library\">\n      <created>1636814107328</created>\n      <option name=\"number\" value=\"00075\" />\n      <option name=\"presentableId\" value=\"LOCAL-00075\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1636814107330</updated>\n    </task>\n    <task id=\"LOCAL-00076\" summary=\"-  added error managment for regiso\">\n      <created>1636966975212</created>\n      <option name=\"number\" value=\"00076\" />\n      <option name=\"presentableId\" value=\"LOCAL-00076\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1636966975213</updated>\n    </task>\n    <task id=\"LOCAL-00077\" summary=\"-  added error management in regiso\">\n      <created>1636967014788</created>\n      <option name=\"number\" value=\"00077\" />\n      <option name=\"presentableId\" value=\"LOCAL-00077\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1636967014788</updated>\n    </task>\n    <task id=\"LOCAL-00078\" summary=\"-  add x and y pixel size management\">\n      <created>1636967058186</created>\n      <option name=\"number\" value=\"00078\" />\n      <option name=\"presentableId\" value=\"LOCAL-00078\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1636967058186</updated>\n    </task>\n    <task id=\"LOCAL-00079\" summary=\"-  added x y pixel size management&#10;- reduction2D function works for all detector\">\n      <created>1636967133210</created>\n      <option name=\"number\" value=\"00079\" />\n      <option name=\"presentableId\" value=\"LOCAL-00079\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1636967133210</updated>\n    </task>\n    <task id=\"LOCAL-00080\" summary=\"-  add sans llb to the library\">\n      <created>1636967140522</created>\n      <option name=\"number\" value=\"00080\" />\n      <option name=\"presentableId\" value=\"LOCAL-00080\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1636967140522</updated>\n    </task>\n    <task id=\"LOCAL-00081\" summary=\"-  add sans llb to the library\">\n      <created>1637077186394</created>\n      <option name=\"number\" value=\"00081\" />\n      <option name=\"presentableId\" value=\"LOCAL-00081\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637077186395</updated>\n    </task>\n    <task id=\"LOCAL-00082\" summary=\"-  temp remove of q_scale2D\">\n      <created>1637164958594</created>\n      <option name=\"number\" value=\"00082\" />\n      <option name=\"presentableId\" value=\"LOCAL-00082\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637164958595</updated>\n    </task>\n    <task id=\"LOCAL-00083\" summary=\"-  added sansllb data format generator\">\n      <created>1637662400019</created>\n      <option name=\"number\" value=\"00083\" />\n      <option name=\"presentableId\" value=\"LOCAL-00083\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637662400020</updated>\n    </task>\n    <task id=\"LOCAL-00084\" summary=\"-  added sansllb data format generator\">\n      <created>1637672670449</created>\n      <option name=\"number\" value=\"00084\" />\n      <option name=\"presentableId\" value=\"LOCAL-00084\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637672670449</updated>\n    </task>\n    <task id=\"LOCAL-00085\" summary=\"-  added sansllb data format generator\">\n      <created>1637672685188</created>\n      <option name=\"number\" value=\"00085\" />\n      <option name=\"presentableId\" value=\"LOCAL-00085\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637672685188</updated>\n    </task>\n    <task id=\"LOCAL-00086\" summary=\"-  added sansllb data format generator\">\n      <created>1637672786359</created>\n      <option name=\"number\" value=\"00086\" />\n      <option name=\"presentableId\" value=\"LOCAL-00086\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637672786359</updated>\n    </task>\n    <task id=\"LOCAL-00087\" summary=\"- changed readme\">\n      <created>1637673595063</created>\n      <option name=\"number\" value=\"00087\" />\n      <option name=\"presentableId\" value=\"LOCAL-00087\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637673595063</updated>\n    </task>\n    <task id=\"LOCAL-00088\" summary=\"- changed readme\">\n      <created>1637676932041</created>\n      <option name=\"number\" value=\"00088\" />\n      <option name=\"presentableId\" value=\"LOCAL-00088\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637676932041</updated>\n    </task>\n    <task id=\"LOCAL-00089\" summary=\"- fixed import modules\">\n      <created>1637749914088</created>\n      <option name=\"number\" value=\"00089\" />\n      <option name=\"presentableId\" value=\"LOCAL-00089\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637749914088</updated>\n    </task>\n    <task id=\"LOCAL-00090\" summary=\"- fixed import modules\">\n      <created>1637749921273</created>\n      <option name=\"number\" value=\"00090\" />\n      <option name=\"presentableId\" value=\"LOCAL-00090\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637749921274</updated>\n    </task>\n    <task id=\"LOCAL-00091\" summary=\"- fixed import modules\">\n      <created>1637750257207</created>\n      <option name=\"number\" value=\"00091\" />\n      <option name=\"presentableId\" value=\"LOCAL-00091\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637750257207</updated>\n    </task>\n    <task id=\"LOCAL-00092\" summary=\"- fixed import modules\">\n      <created>1637750265106</created>\n      <option name=\"number\" value=\"00092\" />\n      <option name=\"presentableId\" value=\"LOCAL-00092\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637750265106</updated>\n    </task>\n    <task id=\"LOCAL-00093\" summary=\"- fixed import modules\">\n      <created>1637750912126</created>\n      <option name=\"number\" value=\"00093\" />\n      <option name=\"presentableId\" value=\"LOCAL-00093\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637750912126</updated>\n    </task>\n    <task id=\"LOCAL-00094\" summary=\"- using decorator module for treament\">\n      <created>1637752199737</created>\n      <option name=\"number\" value=\"00094\" />\n      <option name=\"presentableId\" value=\"LOCAL-00094\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1637752199737</updated>\n    </task>\n    <option name=\"localTasksCounter\" value=\"95\" />\n    <servers />\n  </component>\n  <component name=\"Vcs.Log.Tabs.Properties\">\n    <option name=\"TAB_STATES\">\n      <map>\n        <entry key=\"MAIN\">\n          <value>\n            <State />\n          </value>\n        </entry>\n      </map>\n    </option>\n    <option name=\"oldMeFiltersMigrated\" value=\"true\" />\n  </component>\n  <component name=\"VcsManagerConfiguration\">\n    <MESSAGE value=\"- add right click for treatment function&#10;- add nxs table view for 2D data\" />\n    <MESSAGE value=\"- add toolips\" />\n    <MESSAGE value=\"- treat only the selected edf&#10;- show files in directory browsers&#10;- fixed code editor height\" />\n    <MESSAGE value=\"- save and load treatmet parameters&#10;- copy nxs file path to clip board\" />\n    <MESSAGE value=\"-add new version number\" />\n    <MESSAGE value=\"-add new class dataview&#10;- delete _zvale method in SaxsUtility class&#10;- add roi button to toolbar\" />\n    <MESSAGE value=\"- update screenshot\" />\n    <MESSAGE value=\"- fixed config file loading\" />\n    <MESSAGE value=\"-  removing useless comment\" />\n    <MESSAGE value=\"-  première tentative pour un gui en reflectivité\" />\n    <MESSAGE value=\"-  nothin soecial\" />\n    <MESSAGE value=\"-  fixed bad completion for resu function\" />\n    <MESSAGE value=\"-  test copy path with windows path\" />\n    <MESSAGE value=\"-  2D resu function undergoing\" />\n    <MESSAGE value=\"-  fixed resolution problem during 2D reduction\" />\n    <MESSAGE value=\"-  added error managment for regiso\" />\n    <MESSAGE value=\"-  added error management in regiso\" />\n    <MESSAGE value=\"-  add x and y pixel size management\" />\n    <MESSAGE value=\"-  added x y pixel size management&#10;- reduction2D function works for all detector\" />\n    <MESSAGE value=\"-  add sans llb to the library\" />\n    <MESSAGE value=\"-  temp remove of q_scale2D\" />\n    <MESSAGE value=\"-  added sansllb data format generator\" />\n    <MESSAGE value=\"- changed readme\" />\n    <MESSAGE value=\"- fixed import modules\" />\n    <MESSAGE value=\"- using decorator module for treament\" />\n    <option name=\"LAST_COMMIT_MESSAGE\" value=\"- using decorator module for treament\" />\n  </component>\n  <component name=\"XDebuggerManager\">\n    <breakpoint-manager>\n      <breakpoints>\n        <line-breakpoint enabled=\"true\" suspend=\"THREAD\" type=\"python-line\">\n          <url>file://$PROJECT_DIR$/src/pygdatax/inspectmodules.py</url>\n          <line>47</line>\n          <option name=\"timeStamp\" value=\"2\" />\n        </line-breakpoint>\n      </breakpoints>\n    </breakpoint-manager>\n  </component>\n</project>
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/.idea/workspace.xml b/.idea/workspace.xml
+--- a/.idea/workspace.xml	
++++ b/.idea/workspace.xml	
+@@ -4,9 +4,11 @@
+     <option name="SCOPE_TYPE" value="3" />
+   </component>
+   <component name="ChangeListManager">
+-    <list default="true" id="f4d8440a-d400-49c4-bce1-2a332ca28809" name="Changes" comment="- using decorator module for treament">
++    <list default="true" id="f4d8440a-d400-49c4-bce1-2a332ca28809" name="Changes" comment="">
+       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+-      <change beforePath="$PROJECT_DIR$/src/pygdatax/inspectmodules.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/pygdatax/inspectmodules.py" afterDir="false" />
++      <change beforePath="$PROJECT_DIR$/src/pygdatax/gui_survey.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/pygdatax/gui_survey.py" afterDir="false" />
++      <change beforePath="$PROJECT_DIR$/src/pygdatax/inspectmodules.py" beforeDir="false" />
++      <change beforePath="$PROJECT_DIR$/src/pygdatax/moduledescription.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/pygdatax/moduledescription.py" afterDir="false" />
+       <change beforePath="$PROJECT_DIR$/src/pygdatax/nxlib.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/pygdatax/nxlib.py" afterDir="false" />
+       <change beforePath="$PROJECT_DIR$/src/pygdatax/sansllb.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/pygdatax/sansllb.py" afterDir="false" />
+       <change beforePath="$PROJECT_DIR$/src/pygdatax/xeuss.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/pygdatax/xeuss.py" afterDir="false" />
+@@ -63,7 +65,7 @@
+     <property name="TODO_SCOPE" value="All Places" />
+     <property name="last_opened_file_path" value="$PROJECT_DIR$" />
+     <property name="run.code.analysis.last.selected.profile" value="aDefault" />
+-    <property name="settings.editor.selected.configurable" value="com.jetbrains.python.configuration.PyIntegratedToolsModulesConfigurable" />
++    <property name="settings.editor.selected.configurable" value="configurable.group.language" />
+   </component>
+   <component name="RecentsManager">
+     <key name="CopyFile.RECENT_KEYS">
+@@ -76,8 +78,8 @@
+       <recent name="$PROJECT_DIR$/src/pygdatax" />
+     </key>
+   </component>
+-  <component name="RunManager" selected="Python.inspectmodules">
+-    <configuration name="inspectmodules" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
++  <component name="RunManager" selected="Python.sansllb">
++    <configuration name="gui_survey" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+       <module name="pygdatax" />
+       <option name="INTERPRETER_OPTIONS" value="" />
+       <option name="PARENT_ENVS" value="true" />
+@@ -89,7 +91,7 @@
+       <option name="IS_MODULE_SDK" value="true" />
+       <option name="ADD_CONTENT_ROOTS" value="true" />
+       <option name="ADD_SOURCE_ROOTS" value="true" />
+-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/src/pygdatax/inspectmodules.py" />
++      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/src/pygdatax/gui_survey.py" />
+       <option name="PARAMETERS" value="" />
+       <option name="SHOW_COMMAND_LINE" value="false" />
+       <option name="EMULATE_TERMINAL" value="false" />
+@@ -98,7 +100,7 @@
+       <option name="INPUT_FILE" value="" />
+       <method v="2" />
+     </configuration>
+-    <configuration name="nxlib" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
++    <configuration name="inspectmodules" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+       <module name="pygdatax" />
+       <option name="INTERPRETER_OPTIONS" value="" />
+       <option name="PARENT_ENVS" value="true" />
+@@ -110,7 +112,7 @@
+       <option name="IS_MODULE_SDK" value="true" />
+       <option name="ADD_CONTENT_ROOTS" value="true" />
+       <option name="ADD_SOURCE_ROOTS" value="true" />
+-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/src/pygdatax/nxlib.py" />
++      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/src/pygdatax/inspectmodules.py" />
+       <option name="PARAMETERS" value="" />
+       <option name="SHOW_COMMAND_LINE" value="false" />
+       <option name="EMULATE_TERMINAL" value="false" />
+@@ -119,7 +121,7 @@
+       <option name="INPUT_FILE" value="" />
+       <method v="2" />
+     </configuration>
+-    <configuration name="sansllb" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
++    <configuration name="plaintextcompleter" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+       <module name="pygdatax" />
+       <option name="INTERPRETER_OPTIONS" value="" />
+       <option name="PARENT_ENVS" value="true" />
+@@ -127,11 +129,11 @@
+         <env name="PYTHONUNBUFFERED" value="1" />
+       </envs>
+       <option name="SDK_HOME" value="" />
+-      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/src/pygdatax" />
++      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/src/pygdatax/test" />
+       <option name="IS_MODULE_SDK" value="true" />
+       <option name="ADD_CONTENT_ROOTS" value="true" />
+       <option name="ADD_SOURCE_ROOTS" value="true" />
+-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/src/pygdatax/sansllb.py" />
++      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/src/pygdatax/test/plaintextcompleter.py" />
+       <option name="PARAMETERS" value="" />
+       <option name="SHOW_COMMAND_LINE" value="false" />
+       <option name="EMULATE_TERMINAL" value="false" />
+@@ -140,7 +142,7 @@
+       <option name="INPUT_FILE" value="" />
+       <method v="2" />
+     </configuration>
+-    <configuration name="test" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
++    <configuration name="sansllb" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+       <module name="pygdatax" />
+       <option name="INTERPRETER_OPTIONS" value="" />
+       <option name="PARENT_ENVS" value="true" />
+@@ -152,7 +154,7 @@
+       <option name="IS_MODULE_SDK" value="true" />
+       <option name="ADD_CONTENT_ROOTS" value="true" />
+       <option name="ADD_SOURCE_ROOTS" value="true" />
+-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/src/pygdatax/test.py" />
++      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/src/pygdatax/sansllb.py" />
+       <option name="PARAMETERS" value="" />
+       <option name="SHOW_COMMAND_LINE" value="false" />
+       <option name="EMULATE_TERMINAL" value="false" />
+@@ -205,11 +207,11 @@
+     </configuration>
+     <recent_temporary>
+       <list>
++        <item itemvalue="Python.sansllb" />
++        <item itemvalue="Python.xeuss" />
++        <item itemvalue="Python.gui_survey" />
++        <item itemvalue="Python.plaintextcompleter" />
+         <item itemvalue="Python.inspectmodules" />
+-        <item itemvalue="Python.xeuss" />
+-        <item itemvalue="Python.test" />
+-        <item itemvalue="Python.sansllb" />
+-        <item itemvalue="Python.nxlib" />
+       </list>
+     </recent_temporary>
+   </component>
+@@ -221,48 +223,6 @@
+       <option name="number" value="Default" />
+       <option name="presentableId" value="Default" />
+       <updated>1627908894319</updated>
+-    </task>
+-    <task id="LOCAL-00046" summary="- add right click for treatment function&#10;- add nxs table view for 2D data">
+-      <created>1630683165642</created>
+-      <option name="number" value="00046" />
+-      <option name="presentableId" value="LOCAL-00046" />
+-      <option name="project" value="LOCAL" />
+-      <updated>1630683165642</updated>
+-    </task>
+-    <task id="LOCAL-00047" summary="- add right click for treatment function&#10;- add nxs table view for 2D data">
+-      <created>1630683258394</created>
+-      <option name="number" value="00047" />
+-      <option name="presentableId" value="LOCAL-00047" />
+-      <option name="project" value="LOCAL" />
+-      <updated>1630683258394</updated>
+-    </task>
+-    <task id="LOCAL-00048" summary="- add right click for treatment function&#10;- add nxs table view for 2D data">
+-      <created>1630683325034</created>
+-      <option name="number" value="00048" />
+-      <option name="presentableId" value="LOCAL-00048" />
+-      <option name="project" value="LOCAL" />
+-      <updated>1630683325034</updated>
+-    </task>
+-    <task id="LOCAL-00049" summary="- add toolips">
+-      <created>1631106012108</created>
+-      <option name="number" value="00049" />
+-      <option name="presentableId" value="LOCAL-00049" />
+-      <option name="project" value="LOCAL" />
+-      <updated>1631106012108</updated>
+-    </task>
+-    <task id="LOCAL-00050" summary="- treat only the selected edf&#10;- show files in directory browsers&#10;- fixed code editor height">
+-      <created>1632487854638</created>
+-      <option name="number" value="00050" />
+-      <option name="presentableId" value="LOCAL-00050" />
+-      <option name="project" value="LOCAL" />
+-      <updated>1632487854639</updated>
+-    </task>
+-    <task id="LOCAL-00051" summary="- save and load treatmet parameters&#10;- copy nxs file path to clip board">
+-      <created>1632493333556</created>
+-      <option name="number" value="00051" />
+-      <option name="presentableId" value="LOCAL-00051" />
+-      <option name="project" value="LOCAL" />
+-      <updated>1632493333556</updated>
+     </task>
+     <task id="LOCAL-00052" summary="-add new version number">
+       <created>1632565319757</created>
+@@ -565,7 +525,49 @@
+       <option name="project" value="LOCAL" />
+       <updated>1637752199737</updated>
+     </task>
+-    <option name="localTasksCounter" value="95" />
++    <task id="LOCAL-00095" summary="- added FunctionDescription class">
++      <created>1637834135291</created>
++      <option name="number" value="00095" />
++      <option name="presentableId" value="LOCAL-00095" />
++      <option name="project" value="LOCAL" />
++      <updated>1637834135291</updated>
++    </task>
++    <task id="LOCAL-00096" summary="- remove bad lines&#10;- add new_entry in function decorator">
++      <created>1637834197926</created>
++      <option name="number" value="00096" />
++      <option name="presentableId" value="LOCAL-00096" />
++      <option name="project" value="LOCAL" />
++      <updated>1637834197926</updated>
++    </task>
++    <task id="LOCAL-00097" summary="- using decorator module for treament">
++      <created>1637834213480</created>
++      <option name="number" value="00097" />
++      <option name="presentableId" value="LOCAL-00097" />
++      <option name="project" value="LOCAL" />
++      <updated>1637834213480</updated>
++    </task>
++    <task id="LOCAL-00098" summary="- using decorator module for treament">
++      <created>1637836124298</created>
++      <option name="number" value="00098" />
++      <option name="presentableId" value="LOCAL-00098" />
++      <option name="project" value="LOCAL" />
++      <updated>1637836124298</updated>
++    </task>
++    <task id="LOCAL-00099" summary="- using modulesdescription for code completion and function list">
++      <created>1637836373538</created>
++      <option name="number" value="00099" />
++      <option name="presentableId" value="LOCAL-00099" />
++      <option name="project" value="LOCAL" />
++      <updated>1637836373538</updated>
++    </task>
++    <task id="LOCAL-00100" summary="- remove unused stuff">
++      <created>1637838706044</created>
++      <option name="number" value="00100" />
++      <option name="presentableId" value="LOCAL-00100" />
++      <option name="project" value="LOCAL" />
++      <updated>1637838706044</updated>
++    </task>
++    <option name="localTasksCounter" value="101" />
+     <servers />
+   </component>
+   <component name="Vcs.Log.Tabs.Properties">
+@@ -581,10 +583,6 @@
+     <option name="oldMeFiltersMigrated" value="true" />
+   </component>
+   <component name="VcsManagerConfiguration">
+-    <MESSAGE value="- add right click for treatment function&#10;- add nxs table view for 2D data" />
+-    <MESSAGE value="- add toolips" />
+-    <MESSAGE value="- treat only the selected edf&#10;- show files in directory browsers&#10;- fixed code editor height" />
+-    <MESSAGE value="- save and load treatmet parameters&#10;- copy nxs file path to clip board" />
+     <MESSAGE value="-add new version number" />
+     <MESSAGE value="-add new class dataview&#10;- delete _zvale method in SaxsUtility class&#10;- add roi button to toolbar" />
+     <MESSAGE value="- update screenshot" />
+@@ -605,18 +603,11 @@
+     <MESSAGE value="-  added sansllb data format generator" />
+     <MESSAGE value="- changed readme" />
+     <MESSAGE value="- fixed import modules" />
++    <MESSAGE value="- added FunctionDescription class" />
++    <MESSAGE value="- remove bad lines&#10;- add new_entry in function decorator" />
+     <MESSAGE value="- using decorator module for treament" />
+-    <option name="LAST_COMMIT_MESSAGE" value="- using decorator module for treament" />
+-  </component>
+-  <component name="XDebuggerManager">
+-    <breakpoint-manager>
+-      <breakpoints>
+-        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+-          <url>file://$PROJECT_DIR$/src/pygdatax/inspectmodules.py</url>
+-          <line>47</line>
+-          <option name="timeStamp" value="2" />
+-        </line-breakpoint>
+-      </breakpoints>
+-    </breakpoint-manager>
++    <MESSAGE value="- using modulesdescription for code completion and function list" />
++    <MESSAGE value="- remove unused stuff" />
++    <option name="LAST_COMMIT_MESSAGE" value="- remove unused stuff" />
+   </component>
+ </project>
+\ No newline at end of file
