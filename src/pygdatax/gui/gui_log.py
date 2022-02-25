@@ -33,7 +33,6 @@ def fit_distance_and_offset(x, distance, offset):
 
 def zScanLIn(x, height, z0, width):
     y = np.zeros_like(x)
-    print(len(y))
     y[x < (z0 - width/2)] = height
     y[x > (z0 + width/2)] = 0
     index = np.abs(x-z0) <= width / 2
