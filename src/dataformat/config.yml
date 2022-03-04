@@ -1,0 +1,24 @@
+
+
+
+
+
+
+SANS_LLB:
+  detectors:
+  number: 3
+  data_keys: ['entry/SANS-LLB/central_detector/data',
+              'entry/SANS-LLB/bottom_detector/data',
+              'entry/SANS-LLB/left_detector/data']
+  x0_keys: ['entry/SANS-LLB/central_detector/beam_center_x',
+            'entry/SANS-LLB/bottom_detector/beam_center_x',
+            'entry/SANS-LLB/left_detector/beam_center_x']
+  y0_keys: ['entry/SANS-LLB/central_detector/beam_center_y',
+            'entry/SANS-LLB/bottom_detector/beam_center_y',
+            'entry/SANS-LLB/left_detector/beam_center_y']
+  collimation: |
+    def hello():
+      print("hello")
+      return 1
+    
+    hello()
