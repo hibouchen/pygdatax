@@ -876,11 +876,17 @@ class NexusTreatmentWidget(qt.QWidget):
         # delete files
         removeFileAction = qt.QAction(getQIcon('trash.png'), 'delete file')
         removeFileAction.triggered.connect(self._deleteFiles)
+        # rename file
+        renameFileAction = qt.QAction('rename file')
+        renameFileAction.triggered.connect(self._renameFile)
+
         menu.addAction(concatAction)
         menu.addAction(convertAction)
         menu.addAction(getPathAction)
         menu.addAction(duplicateAction)
         menu.addAction(removeFileAction)
+        menu.addAction(renameFileAction)
+
         action = menu.exec_(self.mapToGlobal(event))
 
     def _copyPath2clipboard(self):
@@ -959,6 +965,37 @@ class NexusTreatmentWidget(qt.QWidget):
             path, ext = os.path.splitext(file)
             path += '_0'
             shutil.copyfile(file, path+ext)
+        self.tableWidget.refresh()
+
+    def _renameFile(self):
+        item = self.tableWidget.selectedItems()[0]
+        row = item.row()
+        file = os.path.join(self.tableWidget.directory, self.tableWidget.item(row, 0).text())
+        basename = os.path.basename(file)
+        name, done = qt.QInputDialog.getText(self, 'Rename file', 'new file name:', qt.QLineEdit.Normal, basename)
+
+        treemodel = self.treeWidget.treeview.findHdf5TreeModel()
+        self.tableWidget.clearSelection()
+        # clear model before using the filess
+        treemodel.clear()
+
+        if not done:
+            return
+        new_file = os.path.join(self.tableWidget.directory, name)
+        if os.path.exists(new_file):
+            # warning dialog
+            msg = qt.QMessageBox()
+            msg.setIcon(qt.QMessageBox.Warning)
+            msg.setText("Filename already exist do you want to overide it ?")
+            msg.setWindowTitle("warning")
+            msg.setStandardButtons(qt.QMessageBox.Yes | qt.QMessageBox.No)
+            ans = msg.exec_()
+            if ans == qt.QMessageBox.No:
+                return
+            else:
+                os.rename(file, new_file)
+        else:
+            os.rename(file, new_file)
         self.tableWidget.refresh()
 
 
