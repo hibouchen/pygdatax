@@ -3,6 +3,8 @@ from silx.gui import qt
 from silx.math.fit import FitManager, fittheories
 from pygdatax.gui import DataView
 from pygdatax.icons import getQIcon
+import warnings
+from matplotlib import mplDeprecation
 import os
 import numpy as np
 
@@ -189,7 +191,7 @@ class LogTableModel(qt.QAbstractTableModel):
         return scan_dict
 
 
-class MainWindow(qt.QWidget):
+class LogMainWindow(qt.QWidget):
     def __init__(self):
         super().__init__()
         logfile = '/home/achennev/Documents/xeuss/logfiles/log.log'
@@ -261,21 +263,25 @@ class MainWindow(qt.QWidget):
                 self.plotWindow.addCurve(x, roi0, legend='roi0 ' + '#S' + str(index.row()+1))
                 self.plotWindow.addCurve(x, ct0, legend='ct0 ' + '#S' + str(index.row()+1))
 
-        
+
+def main():
+    import sys
+    # unlock hdf5 files for file access during plotting
+    os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
+    warnings.filterwarnings("ignore", category=mplDeprecation)
+    app = qt.QApplication([])
+    # sys.excepthook = qt.exceptionHandler
+    window = LogMainWindow()
+    window.show()
+    result = app.exec_()
+    # remove ending warnings relative to QTimer
+    app.deleteLater()
+    sys.exit(result)
+
 
 
 if __name__ == '__main__':
-    import sys
-    app = qt.QApplication([])
-    logfile = '/home/achennev/Documents/xeuss/logfiles/log.log'
-    window = MainWindow()
-    window.fileLineEdit.setText(logfile)
-    # model = LogTableModel(logfile)
-    # window.setModel(model)
-    window.show()
-    result = app.exec_()
-    app.deleteLater()
-    sys.exit(result)
+    main()
 
 
 

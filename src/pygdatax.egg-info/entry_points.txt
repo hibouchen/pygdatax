@@ -1,3 +1,4 @@
 [console_scripts]
-pygdatax_gui=pygdatax.gui.gui_xeuss:main
+pygdatax_gui = pygdatax.gui.gui_xeuss:main
+pygdatax_log = pygdatax.gui.gui_log:main
 

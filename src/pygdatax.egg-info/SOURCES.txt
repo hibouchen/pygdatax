@@ -15,13 +15,15 @@ src/pygdatax.egg-info/entry_points.txt
 src/pygdatax.egg-info/requires.txt
 src/pygdatax.egg-info/top_level.txt
 src/pygdatax/gui/__init__.py
+src/pygdatax/gui/gui_log.py
+src/pygdatax/gui/gui_rxxeuss.py
 src/pygdatax/gui/gui_sans_llb.py
 src/pygdatax/gui/gui_survey.py
 src/pygdatax/gui/gui_xeuss.py
 src/pygdatax/instruments/__init__.py
 src/pygdatax/instruments/sansllb.py
 src/pygdatax/instruments/xeuss.py
-src/pygdatax/instruments/xeuss_rx.py
+src/pygdatax/instruments/xeussrx.py
 src/pygdatax/resources/__init__.py
 src/pygdatax/resources/beam.ico
 src/pygdatax/resources/check.ico
