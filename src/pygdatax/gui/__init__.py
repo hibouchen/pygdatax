@@ -10,7 +10,7 @@ import silx.gui.hdf5
 from silx.gui import qt, colors
 from silx.gui.plot import PlotWindow, Profile, PlotWidget
 from silx .gui.plot.tools.roi import RegionOfInterestManager
-from silx.gui.plot.items.roi import RectangleROI, CrossROI
+from silx.gui.plot.items.roi import RectangleROI, CrossROI, VerticalLineROI
 from silx.gui.plot.actions.fit import FitAction
 from silx.gui.fit import FitWidget
 from silx.math.fit import FitManager, fittheories
