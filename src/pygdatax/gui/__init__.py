@@ -1,5 +1,6 @@
 import sys
 import os
+import shutil
 import warnings
 
 from matplotlib import mplDeprecation
@@ -9,7 +10,7 @@ import silx.gui.hdf5
 from silx.gui import qt, colors
 from silx.gui.plot import PlotWindow, Profile, PlotWidget
 from silx .gui.plot.tools.roi import RegionOfInterestManager
-from silx.gui.plot.items.roi import RectangleROI, CrossROI
+from silx.gui.plot.items.roi import RectangleROI, CrossROI, VerticalLineROI
 from silx.gui.plot.actions.fit import FitAction
 from silx.gui.fit import FitWidget
 from silx.math.fit import FitManager, fittheories
@@ -860,15 +861,32 @@ class NexusTreatmentWidget(qt.QWidget):
 
     def generateMenu(self, event):
         menu = qt.QMenu()
+        # concatenat 1D file
         concatAction = qt.QAction(getQIcon('concat.ico'), 'concat')
         concatAction.triggered.connect(self._concat)
+        # convert to txt file
         convertAction = qt.QAction(getQIcon('nxs2text.ico'), 'convert to .txt')
         convertAction.triggered.connect(self._convert2txt)
+        # copy file path to clipboard
         getPathAction = qt.QAction(getQIcon('clipboard.ico'), 'copy file path')
         getPathAction.triggered.connect(self._copyPath2clipboard)
+        # duplicate file within the same folder
+        duplicateAction = qt.QAction(getQIcon('duplicate-file.png'), 'duplicate file')
+        duplicateAction.triggered.connect(self._duplicateFiles)
+        # delete files
+        removeFileAction = qt.QAction(getQIcon('trash.png'), 'delete file')
+        removeFileAction.triggered.connect(self._deleteFiles)
+        # rename file
+        renameFileAction = qt.QAction('rename file')
+        renameFileAction.triggered.connect(self._renameFile)
+
         menu.addAction(concatAction)
         menu.addAction(convertAction)
         menu.addAction(getPathAction)
+        menu.addAction(duplicateAction)
+        menu.addAction(removeFileAction)
+        menu.addAction(renameFileAction)
+
         action = menu.exec_(self.mapToGlobal(event))
 
     def _copyPath2clipboard(self):
@@ -912,6 +930,73 @@ class NexusTreatmentWidget(qt.QWidget):
             xeuss.save_as_txt(file)
         for file in fileList:
             treemodel.insertFile(file)
+
+    def _deleteFiles(self):
+        # warning dialog
+        msg = qt.QMessageBox()
+        msg.setIcon(qt.QMessageBox.Warning)
+        msg.setText("Are you sure you want to delete these files ?")
+        msg.setInformativeText('The deleted files cannot be retrieved')
+        msg.setWindowTitle("warning")
+        msg.setStandardButtons(qt.QMessageBox.Yes | qt.QMessageBox.No)
+        ans = msg.exec_()
+        if ans == qt.QMessageBox.No:
+            return
+        items = self.tableWidget.selectedItems()
+        fileList = []
+        for item in items:
+            row = item.row()
+            fileList.append(os.path.join(self.tableWidget.directory, self.tableWidget.item(row, 0).text()))
+        treemodel = self.treeWidget.treeview.findHdf5TreeModel()
+        self.tableWidget.clearSelection()
+        # clear model before using the filess
+        treemodel.clear()
+        for file in fileList:
+            os.remove(file)
+        self.tableWidget.refresh()
+
+    def _duplicateFiles(self):
+        items = self.tableWidget.selectedItems()
+        fileList = []
+        for item in items:
+            row = item.row()
+            fileList.append(os.path.join(self.tableWidget.directory, self.tableWidget.item(row, 0).text()))
+        for file in fileList:
+            path, ext = os.path.splitext(file)
+            path += '_0'
+            shutil.copyfile(file, path+ext)
+        self.tableWidget.refresh()
+
+    def _renameFile(self):
+        item = self.tableWidget.selectedItems()[0]
+        row = item.row()
+        file = os.path.join(self.tableWidget.directory, self.tableWidget.item(row, 0).text())
+        basename = os.path.basename(file)
+        name, done = qt.QInputDialog.getText(self, 'Rename file', 'new file name:', qt.QLineEdit.Normal, basename)
+
+        treemodel = self.treeWidget.treeview.findHdf5TreeModel()
+        self.tableWidget.clearSelection()
+        # clear model before using the filess
+        treemodel.clear()
+
+        if not done:
+            return
+        new_file = os.path.join(self.tableWidget.directory, name)
+        if os.path.exists(new_file):
+            # warning dialog
+            msg = qt.QMessageBox()
+            msg.setIcon(qt.QMessageBox.Warning)
+            msg.setText("Filename already exist do you want to overide it ?")
+            msg.setWindowTitle("warning")
+            msg.setStandardButtons(qt.QMessageBox.Yes | qt.QMessageBox.No)
+            ans = msg.exec_()
+            if ans == qt.QMessageBox.No:
+                return
+            else:
+                os.rename(file, new_file)
+        else:
+            os.rename(file, new_file)
+        self.tableWidget.refresh()
 
 
 class CommandTreatmentWidget(qt.QWidget):
