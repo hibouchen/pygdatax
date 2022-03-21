@@ -29,6 +29,16 @@ This GUI can also be used to visualize nexus files from SANS_LLB.
 
 
 
-## Quick Overview
+## Launch Graphical User Interface for scan log file visualization
+From version 0.1.8, a new application  is available allowing to preview and fit the scan logfile of the Xeuss spectrometer
 
-### EDF viewer
+To launch it , run in your terminal the command:
+````
+pygdatax_log
+````
+![alt text](pygdatax_log_screenshot.png)
+
+The two curves plotted per scans corresponds to the **roi0** (integration over the instrument's roi) signal and **ct0** signal (full detector sum)
+
+To fit one curve, you can use the fit widget present within the toolbar. The fit will be performed on the current 
+plot window which means that one can fit a speific part of the curve by zooming on it.

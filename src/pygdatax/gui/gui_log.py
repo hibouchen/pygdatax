@@ -194,6 +194,9 @@ class LogTableModel(qt.QAbstractTableModel):
 class LogMainWindow(qt.QWidget):
     def __init__(self):
         super().__init__()
+
+        self.setWindowTitle("pygdatax scans log")
+        self.setWindowIcon(getQIcon('logo_llb.ico'))
         logfile = '/home/achennev/Documents/xeuss/logfiles/log.log'
         # table
         self.table = qt.QTableView()
@@ -277,6 +280,11 @@ def main():
     # remove ending warnings relative to QTimer
     app.deleteLater()
     sys.exit(result)
+
+
+
+if __name__ == '__main__':
+    main()
 
 
 
