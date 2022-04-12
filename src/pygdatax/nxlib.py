@@ -16,7 +16,6 @@ from scipy.io import loadmat, matlab
 import decorator
 NXREAD_VERSION = '0.0'
 
-
 def build_nexus_from_mat(filename):
     # TO FINISH
     def _check_keys(di):
