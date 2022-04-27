@@ -574,7 +574,7 @@ def normalization_factor(root: nx.NXroot, factor: float = None) -> None:
     return
 
 
-@nxlib.treatment_function
+@nxlib.treatment_function(new_entry=True)
 def bkg_substraction(root: nx.NXroot, bkg: float = 0):
     """
     Substract conctant the the nxsignal

@@ -164,8 +164,12 @@ class EdfFileTable(qt.QTableWidget):
         self.fileSelectedChanged.emit(os.path.join(self.directory, file))
 
     def on_cellChanged(self, row, col):
-        item = self.item(row,col)
-        item.setForeground(qt.QBrush(qt.QColor(255, 0, 0)))
+        item = self.item(row, col)
+        item.setForeground(qt.QBrush(qt.QColor(138, 43, 226)))
+        font = qt.QFont()
+        font.setBold(True)
+        font.setWeight(100)
+        item.setFont(font)
 
     def generateMenu(self, event):
         current_item = self.itemAt(event)
@@ -205,6 +209,7 @@ class EdfFileTable(qt.QTableWidget):
 
     def _set_empty_cell(self):
         current_item = self.currentItem()
+        self.cellChanged.disconnect()
         if current_item is not None:
             current_ec_item = self.findItems(os.path.basename(str(self.emptyCellFile)), qt.Qt.MatchExactly)
             # remove the previous empty cell icons
@@ -232,8 +237,10 @@ class EdfFileTable(qt.QTableWidget):
                 self.maskFile = None
             else:
                 pass
+        self.cellChanged.connect(self.on_cellChanged)
 
     def _set_sample(self):
+        self.cellChanged.disconnect()
         for current_item in self.selectedItems():
             if current_item is not None:
                 row = current_item.row()
@@ -258,8 +265,10 @@ class EdfFileTable(qt.QTableWidget):
                     self.maskFile = None
                 # elif fullfile in self.trashFiles:
                 #     self.trashFiles.remove(fullfile)
+        self.cellChanged.connect(self.on_cellChanged)
 
     def _set_dark(self, event):
+        self.cellChanged.disconnect()
         current_item = self.currentItem()
         if current_item is not None:
             current_dark_item = self.findItems(os.path.basename(str(self.darkFile)), qt.Qt.MatchExactly)
@@ -288,8 +297,10 @@ class EdfFileTable(qt.QTableWidget):
                 self.maskFile = None
             else:
                 pass
+            self.cellChanged.connect(self.on_cellChanged)
 
     def _set_empty_beam(self):
+        self.cellChanged.disconnect()
         current_item = self.currentItem()
         if current_item is not None:
             current_eb_item = self.findItems(os.path.basename(str(self.emptyBeamFile)), qt.Qt.MatchExactly)
@@ -318,6 +329,7 @@ class EdfFileTable(qt.QTableWidget):
                 self.maskFile = None
             else:
                 pass
+            self.cellChanged.connect(self.on_cellChanged)
 
     # def _set_trash(self):
     #     # can be applied to the overall selection
@@ -344,6 +356,7 @@ class EdfFileTable(qt.QTableWidget):
     #                 pass
 
     def _set_mask(self):
+        self.cellChanged.disconnect()
         current_item = self.currentItem()
         if current_item is not None:
             current_mask_item = self.findItems(os.path.basename(str(self.maskFile)), qt.Qt.MatchExactly)
@@ -373,6 +386,7 @@ class EdfFileTable(qt.QTableWidget):
                 self.maskFile = None
             else:
                 pass
+        self.cellChanged.connect(self.on_cellChanged)
 
     def get_sample_files(self):
         sampleList = []
@@ -398,6 +412,23 @@ class EdfFileTable(qt.QTableWidget):
                     transmissionList.append(None)
 
         return sampleList, thicknessList, transmissionList
+
+    def get_standards_transmission(self):
+        stantards = [self.darkFile, self.emptyCellFile, self.emptyBeamFile]
+        trasnmissionList = []
+        for st in stantards:
+            if st:
+                basename = os.path.basename(st)
+                item = self.findItems(basename, qt.Qt.MatchExactly)[0]
+                try:
+                    tr = float(self.item(item.row(), 3).text())
+                except ValueError:
+                    tr = None
+                trasnmissionList.append(tr)
+            else:
+                trasnmissionList.append(None)
+        print(trasnmissionList)
+        return trasnmissionList
 
 
 class EdfTreatmentWidget(qt.QWidget):
@@ -493,17 +524,21 @@ class EdfTreatmentWidget(qt.QWidget):
         mask_file = self.table.maskFile
         # treat the reference files
         # dark file
+        dark_tr , ec_tr, eb_tr = self.table.get_standards_transmission()
         dark_file = self.table.darkFile
         if dark_file is not None:
             nxlib.build_nexus_from_edf(dark_file)
             dark_file = dark_file.split('.')[0] + '.nxs'
+            xeuss.set_transmission(dark_file, transmission=dark_tr)
             xeuss.set_beam_center(dark_file, x0=x0, y0=y0)
             xeuss.azimutal_integration(dark_file, bins=nbins, mask=mask_file)
+
         # empty cell
         ec_file = self.table.emptyCellFile
         if ec_file is not None:
             nxlib.build_nexus_from_edf(ec_file)
             ec_file = ec_file.split('.')[0] + '.nxs'
+            xeuss.set_transmission(ec_file, transmission=ec_tr)
             xeuss.set_beam_center(ec_file, x0=x0, y0=y0)
             xeuss.azimutal_integration(ec_file, bins=nbins, mask=mask_file)
         # empty beam
@@ -511,6 +546,7 @@ class EdfTreatmentWidget(qt.QWidget):
         if eb_file is not None:
             nxlib.build_nexus_from_edf(eb_file)
             eb_file = eb_file.split('.')[0] + '.nxs'
+            xeuss.set_transmission(eb_file, transmission=eb_tr)
             xeuss.set_beam_center(eb_file, x0=x0, y0=y0)
             xeuss.azimutal_integration(eb_file, bins=nbins, mask=mask_file)
 
