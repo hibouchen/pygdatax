@@ -247,8 +247,10 @@ def resu2D(root: nx.NXroot, dark_file: str = None, ec_file: str = None, eb_file:
     y, x = np.indices(shape, dtype='float')
     x0 = root[nxlib.get_last_entry_key(root)].instrument.detector.beam_center_x.nxdata
     y0 = root[nxlib.get_last_entry_key(root)].instrument.detector.beam_center_y.nxdata
-    y = y - y0
-    x = x - x0
+    x_pixel_size = root[nxlib.get_last_entry_key(root)].instrument.detector.x_pixel_size.nxdata
+    y_pixel_size = root[nxlib.get_last_entry_key(root)].instrument.detector.y_pixel_size.nxdata
+    y = (y - y0) * y_pixel_size
+    x = (x - x0) * x_pixel_size
     r = np.sqrt(x**2 + y**2)
     theta = np.arctan(r / distance)
 
@@ -328,9 +330,11 @@ def resu2D(root: nx.NXroot, dark_file: str = None, ec_file: str = None, eb_file:
     fs /= solid_angle
     fs /= np.cos(theta) ** 3
 
-    data = nx.NXdata()
-    data.nxsignal = nx.NXfield(fs.nxsignal.nxdata, name='i', attrs={'units': r'cm$^{-1}$}'})
-    data.nxerrors = fs[fs.nxsignal.attrs['uncertainties']]
+    data = nx.NXdata(fs, name="i")
+    # data.nxsignal = nx.NXfield(fs.nxsignal.nxdata, name='i', attrs={'units': r'cm$^{-1}$}'})
+
+    # data.nxerrors = fs[fs.nxsignal.attrs['uncertainties']]
+    # data.nxerrors = fs[fs.nxsignal.attrs['uncertainties']]
     # data.nxaxes = fs.nxaxes
     print('attrs')
     print(data.nxsignal.attrs)
@@ -486,20 +490,21 @@ def azimutal_integration2D(root: nx.NXroot, mask: str = None, x0: float = None, 
         entry.instrument.detector.pixel_mask_applied = True
     entry.instrument.detector.pixel_mask = mask_data
     del entry['data']
-    r_grid, chi_grid, masked_data = flib.xy2polar(m, mask_data, x0, y0, r_bins, chi_bins)
+    r_grid, chi_grid, masked_data = flib.xy2polar(m, mask_data, x0, y0, pixel_size, pixel_size, r_bins, chi_bins)
     wavelength = entry.instrument.source.incident_wavelength
-    q = 4*np.pi*np.sin(np.arctan(r_grid*pixel_size/distance)/2)/wavelength
+    q = 4*np.pi*np.sin(np.arctan(r_grid/distance)/2)/wavelength
 
     # new_entry.data = nx.NXdata(attrs={'interpretation': 'spectrum',
     #                                   'signal': 'I', 'axes': ['Q']})
     y = nx.NXfield(q, name='Q', attrs={'units': r'$\AA^{-1}$'})
+    # y = nx.NXfield(r_grid, name='r', attrs={'units': r'$\AA^{-1}$'})
     x = nx.NXfield(chi_grid, name='chi', attrs={'units': 'deg'})
     entry.data = nx.NXdata(nx.NXfield(masked_data, name='counts'), [y, x])
     entry.data.attrs['interpretation'] = 'image'
     return
 
 
-@nxlib.treatment_function
+@nxlib.treatment_function(new_entry=True)
 def polar_cut(root: nx.NXroot, q: float = None, pixel_width: int = 1) -> None:
     last_key = nxlib.get_last_entry_key(root)
     entry = root[last_key]
@@ -604,6 +609,37 @@ def cut(root: nx.NXroot, xmin: float = None, xmax: float = None) -> None:
         del entry['data']
         entry.data = data
         return
+
+
+@nxlib.treatment_function(new_entry=True)
+def sector_cut(root: nx.NXroot, chi_min: float = None, chi_max: float = None):
+    last_key = nxlib.get_last_entry_key(root)
+    entry = root[last_key]
+    i = entry.data.nxsignal.nxdata
+    if np.ndim(i) == 2 and 'chi' in entry.data:
+        chi = entry.data.chi.nxdata
+        if "Q" in entry.data:
+            radial = entry.data.Q.nxdata
+            axe_name = "Q"
+        elif "r" in entry.data:
+            radial = entry.data.r.nxdata
+            axe_name = "r"
+        else:
+            raise NameError("no Q nor r field within data")
+        if chi_min is None:
+            chi_min = np.min(chi)
+        if chi_max is None:
+            chi_max = np.max(chi)
+        indexes = np.argwhere(np.logical_and(chi > chi_min, chi < chi_max))
+        i_masked = np.ma.masked_less(i[:, indexes], 0, copy=True)
+        i_cut = np.mean(i_masked, axis=1)[:,0]#.compressed()
+        # x = np.ma.masked_array(radial, mask=i_masked).compressed()
+
+        del entry['data']
+        data = nx.NXdata(nx.NXfield(value=i_cut, name='i'), [nx.NXfield(radial, name=axe_name)])
+        entry.data = data
+        return
+
 
 
 @nxlib.treatment_function(new_entry=True)
@@ -719,6 +755,11 @@ if __name__ == '__main__':
     # build_nexus_from_edf('AgBe.edf')
     # set_beam_center('AgBe.nxs', x0=200, y0=300, new_entry=False)
     # file = 'AgBe.edf'
+    ############################################################################
+    # Test with fabrice files
+    # Comparision PASINET /PYGDATAX : OK
+    # Test resu2D at small angle : OK
+    ############################################################################
     # empty_cell_GQ = '/home/achennev/Documents/xeuss/fc aout 2020/kapton_gq.edf'
     # dark_GQ = '/home/achennev/Documents/xeuss/fc aout 2020/dark_GQ.edf'
     # file1_GQ = '/home/achennev/Documents/xeuss/fc aout 2020/147_1.edf'
@@ -737,54 +778,87 @@ if __name__ == '__main__':
     # azimutal_integration(dark_GQ, bins=900, mask=mask)
     # dark_GQ = dark_GQ.split('.')[0] + '.nxs'
     # empty_cell_GQ = empty_cell_GQ.split('.')[0] + '.nxs'
-
+    #
     # azimutal_integration(file1_GQ, bins=900, mask=mask)
     # azimutal_integration(file2_GQ, bins=900, mask=mask)
     #
     # resu(file1_GQ, dark_file=dark_GQ, ec_file=empty_cell_GQ, thickness=10)
     # resu(file2_GQ, dark_file=dark_GQ, ec_file=empty_cell_GQ, thickness=10)
-
-    # long distance
-    empty_cell_PQ = '/home/achennev/Documents/xeuss/fc aout 2020/kapton_PQ.edf'
-    dark_PQ = '/home/achennev/Documents/xeuss/fc aout 2020/dark_GQ.edf'
-    file1_PQ = '/home/achennev/Documents/xeuss/fc aout 2020/147_1_PQ.edf'
-    file2_PQ = '/home/achennev/Documents/xeuss/fc aout 2020/147_2_PQ.edf'
-    mask_PQ = '/home/achennev/Documents/xeuss/fc aout 2020/mask_silx_PQ.nxs'
-    nxlib.build_nexus_from_txt('/home/achennev/Documents/xeuss/fc aout 2020/147_1_PQ_pasi.txt')
-    nxlib.build_nexus_from_txt('/home/achennev/Documents/xeuss/fc aout 2020/147_2_PQ_pasi.txt')
-    nxlib.build_nexus_from_edf(file1_PQ)
-    nxlib.build_nexus_from_edf(file2_PQ)
-    nxlib.build_nexus_from_edf(dark_PQ)
-    nxlib.build_nexus_from_edf(empty_cell_PQ)
-
-    file1_PQ = file1_PQ.split('.')[0] + '.nxs'
-    file2_PQ = file2_PQ.split('.')[0] + '.nxs'
-    dark_PQ = dark_PQ.split('.')[0] + '.nxs'
-    file1_PQ_2D = '/home/achennev/Documents/xeuss/fc aout 2020/147_1_PQ _2D.nxs'
-    root2D = nxlib.loadfile(file1_PQ_2D)
-    nxlib.delete_all_entry(root2D)
-    root2D.close()
-    empty_cell_PQ = empty_cell_PQ.split('.')[0] + '.nxs'
-
-    print(2)
-    azimutal_integration(empty_cell_PQ, bins=900, mask=mask_PQ)
-    print(3)
-    azimutal_integration(dark_PQ, bins=900, mask=mask_PQ)
-    print(4)
-    azimutal_integration(file1_PQ, bins=900, mask=mask_PQ)
-    print(5)
-    azimutal_integration(file2_PQ, bins=900, mask=mask_PQ)
-
-    resu(file1_PQ, dark_file=dark_PQ, ec_file=empty_cell_PQ, thickness=1)
-    resu2D(file1_PQ_2D, dark_file=dark_PQ, ec_file=empty_cell_PQ)
-    print(1)
-    azimutal_integration(file1_PQ_2D, bins=900, mask=mask_PQ)
-    q_scale(file1_PQ_2D)
-    # resu(file2_PQ, dark_file=dark_PQ, ec_file=empty_cell_PQ, thickness=10)
-    # # normalization_factor(file1_PQ, factor=10)
-    # # cut(file1_PQ, xmin=None, xmax=0.1)
-    # # concat(file1_PQ, file=file1_GQ)
-    # # # build_nexus_from_txt('/home/achennev/Documents/xeuss/2018-10-25-TP_SAXS/ludox1.txt')
     #
-    # # test 2D resu
+    # # long distance
+    # empty_cell_PQ = '/home/achennev/Documents/xeuss/fc aout 2020/kapton_PQ.edf'
+    # dark_PQ = '/home/achennev/Documents/xeuss/fc aout 2020/dark_GQ.edf'
+    # file1_PQ = '/home/achennev/Documents/xeuss/fc aout 2020/147_1_PQ.edf'
+    # file2_PQ = '/home/achennev/Documents/xeuss/fc aout 2020/147_2_PQ.edf'
+    # mask_PQ = '/home/achennev/Documents/xeuss/fc aout 2020/mask_silx_PQ.nxs'
+    # nxlib.build_nexus_from_txt('/home/achennev/Documents/xeuss/fc aout 2020/147_1_PQ_pasi.txt')
+    # nxlib.build_nexus_from_txt('/home/achennev/Documents/xeuss/fc aout 2020/147_2_PQ_pasi.txt')
+    # nxlib.build_nexus_from_edf(file1_PQ)
+    # nxlib.build_nexus_from_edf(file2_PQ)
+    # nxlib.build_nexus_from_edf(dark_PQ)
+    # nxlib.build_nexus_from_edf(empty_cell_PQ)
+    #
+    # file1_PQ = file1_PQ.split('.')[0] + '.nxs'
+    # file2_PQ = file2_PQ.split('.')[0] + '.nxs'
+    # dark_PQ = dark_PQ.split('.')[0] + '.nxs'
+    # file1_PQ_2D = '/home/achennev/Documents/xeuss/fc aout 2020/147_1_PQ _2D.nxs'
+    # root2D = nxlib.loadfile(file1_PQ_2D)
+    # nxlib.delete_all_entry(root2D)
+    # root2D.close()
+    # empty_cell_PQ = empty_cell_PQ.split('.')[0] + '.nxs'
+    #
+    # print(2)
+    # azimutal_integration(empty_cell_PQ, bins=900, mask=mask_PQ)
+    # print(3)
+    # azimutal_integration(dark_PQ, bins=900, mask=mask_PQ)
+    # print(4)
+    # azimutal_integration(file1_PQ, bins=900, mask=mask_PQ)
+    # print(5)
+    # azimutal_integration(file2_PQ, bins=900, mask=mask_PQ)
+    #
+    # resu(file1_PQ, dark_file=dark_PQ, ec_file=empty_cell_PQ, thickness=1)
+    # resu2D(file1_PQ_2D, dark_file=dark_PQ, ec_file=empty_cell_PQ)
+    # print(1)
+    # azimutal_integration(file1_PQ_2D, bins=900, mask=mask_PQ)
+    # q_scale(file1_PQ_2D)
+    # resu(file2_PQ, dark_file=dark_PQ, ec_file=empty_cell_PQ, thickness=10)
+    # normalization_factor(file1_PQ, factor=10)
+    # cut(file1_PQ, xmin=None, xmax=0.1)
+    # concat(file1_PQ, file=file1_GQ)
+
+    ############################################################################
+    # données Annies TTGQ
+    # test polar cut and res2D
+    ############################################################################
+    # test 2D resu
+    import shutil
+    file = '/home/achennev/Documents/xeuss/Test_PolarCut/2022-04-19_AB_0_113477.edf'
+    dark_file = '/home/achennev/Documents/xeuss/Test_PolarCut/2022-04-19_AB_0_113471.edf'
+    eb_file = '/home/achennev/Documents/xeuss/Test_PolarCut/2022-04-19_AB_0_113473.edf'
+
+    nxlib.build_nexus_from_edf(file)
+    nxlib.build_nexus_from_edf(dark_file)
+    nxlib.build_nexus_from_edf(eb_file)
+
+    file = file.replace('.edf','.nxs')
+    dark_file = dark_file.replace('.edf','.nxs')
+    eb_file = eb_file.replace('.edf','.nxs')
+
+    file2 = '/home/achennev/Documents/xeuss/Test_PolarCut/2022-04-19_AB_0_113477_0.nxs'
+    shutil.copyfile(file, file2)
+
+    azimutal_integration(file, mask='/home/achennev/Documents/xeuss/Test_PolarCut/MASQ_TTGQ.edf')
+    azimutal_integration(dark_file, mask='/home/achennev/Documents/xeuss/Test_PolarCut/MASQ_TTGQ.edf')
+    azimutal_integration(eb_file, mask='/home/achennev/Documents/xeuss/Test_PolarCut/MASQ_TTGQ.edf')
+
+    resu(file)#, dark_file=dark_file,
+         # eb_file=eb_file)
+    # resu(file2)
+    resu2D(file2)#, dark_file=dark_file,
+           # eb_file=eb_file)
+    azimutal_integration(file2, mask='/home/achennev/Documents/xeuss/Test_PolarCut/MASQ_TTGQ.edf')
+    q_scale(file2)
+    # azimutal_integration2D(file2, mask='/home/achennev/Documents/xeuss/Test_PolarCut/MASQ_TTGQ.edf')
+    # sector_cut(file2)
+
 

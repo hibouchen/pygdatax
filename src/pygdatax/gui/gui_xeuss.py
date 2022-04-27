@@ -240,6 +240,8 @@ class XeussMainWindow(qt.QMainWindow):
                     legend += h5file['entry0/sample/sample_name'][()].decode()
                 except AttributeError:
                     legend += h5file['entry0/sample/sample_name'][()]
+                except KeyError:
+                    pass
                 if nxd.is_curve:
                     xlabel = nxd.axes_names[0]
                     ylabel = nxd.signal_name
@@ -423,6 +425,7 @@ if __name__ == "__main__":
     window = XeussMainWindow()
     window.show()
     folder = '/home/achennev/Bureau/PIL pour tiago/PIL NP/2021-07-21_TOC'
+    folder = '/home/achennev/Documents/xeuss/Test_PolarCut'
     window.fileSurvey.directoryLineEdit.setText(folder)
     ####################################################################
     # test 3 detector view
