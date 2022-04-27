@@ -2,6 +2,7 @@ import numpy as np
 from scipy import ndimage
 from pyFAI.azimuthalIntegrator import AzimuthalIntegrator
 from pyFAI.detectors import Detector
+from pyFAI.units import Unit
 import silx.io
 
 
@@ -120,7 +121,7 @@ def regisoPasi(data, mask, x0, y0, pixel_size):
     return rc, sc, dsc, drc
 
 
-def xy2polar(data, mask, x0, y0,npt_r, npt_chi):
+def xy2polar(data, mask, x0, y0, x_pixel_size, y_pixel_size, npt_r, npt_chi):
     """
     truc de descri
 
@@ -137,21 +138,24 @@ def xy2polar(data, mask, x0, y0,npt_r, npt_chi):
 
     """
     y, x = np.indices(data.shape, dtype=np.float)
-    y = y - y0
-    x = x - x0
+    y = (y - y0) * y_pixel_size
+    x = (x - x0) * x_pixel_size
     r_grid = np.ma.masked_array(data=np.sqrt(x ** 2 + y ** 2), mask=mask).compressed()
+    chi_grid = np.ma.masked_array(data=np.angle(x + 1j * y, deg=True), mask=mask).compressed()
     masked_data = np.ma.masked_array(data=data, mask=mask, dtype=np.float).compressed()
-    chi_grid = np.ma.masked_array(data=np.angle(x + 1j*y, deg=True), mask=mask).compressed()
     count, b, c = np.histogram2d(r_grid, chi_grid, (npt_r, npt_chi))
     count1 = np.maximum(1, count)
-    bins_azim = (b[1:] + b[:-1]) / 2.0
-    bins_deg = (c[1:] + c[:-1]) / 2.0
+    bins_azim = b[1:]
+    r = (b[1:] + b[:-1]) / 2.0
+    # bins_deg = c[1:]
+    chi = (c[1:] + c[:-1]) / 2.0
     sum_, b, c = np.histogram2d(r_grid, chi_grid, (npt_r, npt_chi),
                                 weights=masked_data)
     i = sum_ / count1
     i[count == 0] = -1
-    # i_masked = np.ma.masked_less(i,0, copy=True)
-    return bins_azim, bins_deg, i
+    i_masked = np.ma.masked_less(i, 0, copy=True)
+    return r, chi, i_masked
+
 
 def qResolPinhole(r, dr, wavelength, dlsurl, r1, r2, l1, l2):
     """

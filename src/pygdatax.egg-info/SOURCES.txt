@@ -2,6 +2,7 @@ MANIFEST.in
 README.md
 setup.py
 src/pygdatax/__init__.py
+src/pygdatax/cansas.py
 src/pygdatax/flib.py
 src/pygdatax/gui_reflectivity.py
 src/pygdatax/icons.py

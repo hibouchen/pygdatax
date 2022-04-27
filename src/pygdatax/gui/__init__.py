@@ -105,6 +105,7 @@ class EdfFileTable(qt.QTableWidget):
         self.currentItemChanged.connect(self.on_selectionChanged)
         self.setContextMenuPolicy(qt.Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self.generateMenu)
+        self.cellChanged.connect(self.on_cellChanged)
 
     def setDirectory(self, directory):
         folderPath = Path(directory)
@@ -114,6 +115,7 @@ class EdfFileTable(qt.QTableWidget):
 
     def refresh(self):
         self.currentItemChanged.disconnect()
+        self.cellChanged.disconnect()
         if os.path.isdir(self.directory):
             l = os.listdir(self.directory)
             # l.sort()
@@ -127,7 +129,7 @@ class EdfFileTable(qt.QTableWidget):
                 description = get_edf_description(os.path.join(self.directory, file))
                 for j, des in enumerate(description):
                     item = qt.QTableWidgetItem(des)
-                    if j == 2:
+                    if j == 2 or j == 3:
                         item.setFlags(qt.Qt.ItemIsEditable | qt.Qt.ItemIsEnabled | qt.Qt.ItemIsSelectable)
                     else:
                         item.setFlags(qt.Qt.ItemIsSelectable | qt.Qt.ItemIsEnabled)
@@ -154,11 +156,16 @@ class EdfFileTable(qt.QTableWidget):
 
         self.sortItems(0, qt.Qt.AscendingOrder)
         self.currentItemChanged.connect(self.on_selectionChanged)
+        self.cellChanged.connect(self.on_cellChanged)
 
     def on_selectionChanged(self):
         row = self.currentRow()
         file = self.item(row, 0).text()
         self.fileSelectedChanged.emit(os.path.join(self.directory, file))
+
+    def on_cellChanged(self, row, col):
+        item = self.item(row,col)
+        item.setForeground(qt.QBrush(qt.QColor(255, 0, 0)))
 
     def generateMenu(self, event):
         current_item = self.itemAt(event)
@@ -370,6 +377,7 @@ class EdfFileTable(qt.QTableWidget):
     def get_sample_files(self):
         sampleList = []
         thicknessList = []
+        transmissionList = []
         for current_item in self.selectedItems():
             row = current_item.row()
             ncol = self.columnCount()
@@ -384,7 +392,12 @@ class EdfFileTable(qt.QTableWidget):
                     thicknessList.append(float(self.item(row, 2).text()))
                 except ValueError:
                     thicknessList.append(1.5)
-        return sampleList, thicknessList
+                try:
+                    transmissionList.append(float(self.item(row, 3).text()))
+                except ValueError:
+                    transmissionList.append(None)
+
+        return sampleList, thicknessList, transmissionList
 
 
 class EdfTreatmentWidget(qt.QWidget):
@@ -501,8 +514,8 @@ class EdfTreatmentWidget(qt.QWidget):
             xeuss.set_beam_center(eb_file, x0=x0, y0=y0)
             xeuss.azimutal_integration(eb_file, bins=nbins, mask=mask_file)
 
-        sampleList, thicknessList = self.table.get_sample_files()
-        for sample, thickness in zip(sampleList, thicknessList):
+        sampleList, thicknessList, transmissionList = self.table.get_sample_files()
+        for sample, thickness, tr in zip(sampleList, thicknessList, transmissionList):
             # nxfile = sample.split('.')[0]+'.nxs'
             try:
                 nxlib.build_nexus_from_edf(sample)
@@ -510,7 +523,8 @@ class EdfTreatmentWidget(qt.QWidget):
                 xeuss.set_beam_center(file, x0=x0, y0=y0)  # direct_beam_file=directbeam, new_entry=False)
                 xeuss.azimutal_integration(file, bins=nbins, mask=mask_file)
                 xeuss.resu(file, dark_file=dark_file, ec_file=ec_file, eb_file=eb_file,
-                           distance=distance, thickness=thickness)
+                           distance=distance, thickness=thickness,
+                           transmission=tr)
             except (KeyError, ValueError):
                 print(('%s was ignored during the treatment') % (sample))
         self.table.refresh()

@@ -5,7 +5,17 @@ from pygdatax import nxlib, flib
 
 
 @nxlib.treatment_function(new_entry=False)
-def set_beam_center(root: nx.NXroot, x0: float = None, y0: float = None, direct_beam_file: str = None) -> None:
+def set_beam_center(root: nx.NXroot, x0: float = None, y0: float = None) -> None:
+    """
+    Set the beam center position (in pixels) within the "entry0/detector/beam_center_x" and  "entry0/detector/beam_center_y" fields.
+    Args:
+        root:
+        x0 (float): horizontal position of the beam center in pixels
+        y0 (float): vertical position of the beam center in pixels
+
+    Returns:
+
+    """
     # root = loadfile(file, mode='rw')
     # with root.nxfile:
     entry = root[nxlib.get_last_entry_key(root)]
@@ -13,25 +23,45 @@ def set_beam_center(root: nx.NXroot, x0: float = None, y0: float = None, direct_
         # read direct beam and find center around the center entered in entry
         x0 = entry.instrument.detector.beam_center_x.nxdata
         y0 = entry.instrument.detector.beam_center_y.nxdata
-    if direct_beam_file is not None:
-        # if direct file is given, it finds the driect beam using barycenter in a
-        # a 40x40 pixel box around (x0,y0)
-        root_db = nxlib.loadfile(direct_beam_file, mode='r')
-        m = root_db.entry0.data.data.nxdata
-        i1 = int(x0 - 40)
-        i2 = int(x0 + 40)
-        j1 = int(y0 - 40)
-        j2 = int(y0 + 40)
-        crop_m = m[j1:j2, i1:i2]
-        x0, y0 = flib.find_direct_beam(m, corners=[i1, i2, j1, j2])
     entry.instrument.detector.beam_center_x = x0
     entry.instrument.detector.beam_center_y = y0
+    return
+
+
+@nxlib.treatment_function(new_entry=False)
+def set_transmission(root: nx.NXroot, transmission: float = None) -> None:
+    """
+    Set the transmission of the sample within the "entry0/sample/transmission" field
+    Args:
+        root:
+        transmission (float): sample transmission
+
+    Returns: None
+
+    """
+    entry = root[nxlib.get_last_entry_key(root)]
+    if transmission is not None:
+        entry.sample.transmission = transmission
     return
 
 
 @nxlib.treatment_function
 def azimutal_integration(root: nx.NXroot, mask: str = None, x0: float = None, y0: float = None, bins: int = 900,
                          x_pixel_size: float = None, y_pixel_size: float = None) -> None:
+    """
+    Performe azimutal averaging of the data
+    Args:
+        root:
+        mask (str): mask file path
+        x0 (float): horizontal position of the beam center in pixels
+        y0 (float): vertical position of the beam center in pixels
+        bins (int): number of equal width bins in the given range of the radial coordinate (radius or Q)
+        x_pixel_size (float): pixel width in mm
+        y_pixel_size: (float): ppixel height in mm
+
+    Returns:
+
+    """
 
     last_key = nxlib.get_last_entry_key(root)
     entry = root[last_key]
@@ -856,9 +886,9 @@ if __name__ == '__main__':
     # resu(file2)
     resu2D(file2)#, dark_file=dark_file,
            # eb_file=eb_file)
-    azimutal_integration(file2, mask='/home/achennev/Documents/xeuss/Test_PolarCut/MASQ_TTGQ.edf')
-    q_scale(file2)
-    # azimutal_integration2D(file2, mask='/home/achennev/Documents/xeuss/Test_PolarCut/MASQ_TTGQ.edf')
+    # azimutal_integration(file2, mask='/home/achennev/Documents/xeuss/Test_PolarCut/MASQ_TTGQ.edf')
+    # q_scale(file2)
+    azimutal_integration2D(file2, mask='/home/achennev/Documents/xeuss/Test_PolarCut/MASQ_TTGQ.edf')
     # sector_cut(file2)
 
 
