@@ -522,6 +522,7 @@ def azimutal_integration2D(root: nx.NXroot, mask: str = None, x0: float = None, 
     del entry['data']
     r_grid, chi_grid, masked_data = flib.xy2polar(m, mask_data, x0, y0, pixel_size, pixel_size, r_bins, chi_bins)
     wavelength = entry.instrument.source.incident_wavelength
+    # TODO: The q bins are not equally paced with ends up with wrong image display
     q = 4*np.pi*np.sin(np.arctan(r_grid/distance)/2)/wavelength
 
     # new_entry.data = nx.NXdata(attrs={'interpretation': 'spectrum',
