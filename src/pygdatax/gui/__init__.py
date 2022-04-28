@@ -963,7 +963,7 @@ class NexusTreatmentWidget(qt.QWidget):
             firstFile = fileList.pop(0)
             for file in fileList:
                 xeuss.concat(firstFile, file=file)
-        treemodel.insertFile(firstFile)
+            # treemodel.insertFile(firstFile)
         for file in fileList:
             treemodel.insertFile(file)
 
