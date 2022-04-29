@@ -157,6 +157,46 @@ def xy2polar(data, mask, x0, y0, x_pixel_size, y_pixel_size, npt_r, npt_chi):
     return r, chi, i_masked
 
 
+def xy2polarQ(data, mask, x0, y0, x_pixel_size, y_pixel_size, npt_q, npt_chi,
+              distance, wavelength):
+    """
+    truc de descri
+
+    Args:
+        data:
+        mask:
+        x0 (float):
+        y0 (float):
+        npt_q (int):
+        npt_chi (int):
+        distance (float):
+        wavelength (float):
+
+    Returns:
+        str : the last entry key
+
+    """
+    y, x = np.indices(data.shape, dtype=np.float)
+    y = (y - y0) * y_pixel_size
+    x = (x - x0) * x_pixel_size
+    r_grid = np.ma.masked_array(data=np.sqrt(x ** 2 + y ** 2), mask=mask).compressed()
+    q_grid = 4*np.pi*np.sin(np.arctan(r_grid/distance)/2)/wavelength
+    chi_grid = np.ma.masked_array(data=np.angle(x + 1j * y, deg=True), mask=mask).compressed()
+    masked_data = np.ma.masked_array(data=data, mask=mask, dtype=np.float).compressed()
+    count, b, c = np.histogram2d(q_grid, chi_grid, (npt_q, npt_chi))
+    count1 = np.maximum(1, count)
+    bins_azim = b[1:]
+    q = (b[1:] + b[:-1]) / 2.0
+    # bins_deg = c[1:]
+    chi = (c[1:] + c[:-1]) / 2.0
+    sum_, b, c = np.histogram2d(q_grid, chi_grid, (npt_q, npt_chi),
+                                weights=masked_data)
+    i = sum_ / count1
+    i[count == 0] = -1
+    i_masked = np.ma.masked_less(i, 0, copy=True)
+    return q, chi, i_masked
+
+
 def qResolPinhole(r, dr, wavelength, dlsurl, r1, r2, l1, l2):
     """
     Compute dQ for pinhole collimator geometry

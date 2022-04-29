@@ -490,7 +490,7 @@ def q_scale(root: nx.NXroot, distance: float = None) -> None:
 
 @nxlib.treatment_function
 def azimutal_integration2D(root: nx.NXroot, mask: str = None, x0: float = None, y0: float = None, distance: float = None,
-                           r_bins: int = 900, chi_bins: int = 360, pixel_size: float = None) -> None:
+                           q_bins: int = 900, chi_bins: int = 360, pixel_size: float = None) -> None:
     last_key = nxlib.get_last_entry_key(root)
     entry = root[last_key]
     if x0 is None:
@@ -509,6 +509,7 @@ def azimutal_integration2D(root: nx.NXroot, mask: str = None, x0: float = None, 
         pixel_size = entry.instrument.detector.x_pixel_size
     else:
         entry.instrument.detector.x_pixel_size = pixel_size
+    wavelength = entry.instrument.source.incident_wavelength
     m = entry.data.data.nxdata
     mask_data = np.zeros_like(m)
     if mask is not None:
@@ -520,16 +521,15 @@ def azimutal_integration2D(root: nx.NXroot, mask: str = None, x0: float = None, 
         entry.instrument.detector.pixel_mask_applied = True
     entry.instrument.detector.pixel_mask = mask_data
     del entry['data']
-    r_grid, chi_grid, masked_data = flib.xy2polar(m, mask_data, x0, y0, pixel_size, pixel_size, r_bins, chi_bins)
-    wavelength = entry.instrument.source.incident_wavelength
-    # TODO: The q bins are not equally paced with ends up with wrong image display
-    q = 4*np.pi*np.sin(np.arctan(r_grid/distance)/2)/wavelength
+    q, chi, masked_data = flib.xy2polarQ(m, mask_data, x0, y0, pixel_size, pixel_size, q_bins, chi_bins,
+                                         distance, wavelength)
+    # q = 4*np.pi*np.sin(np.arctan(r_grid/distance)/2)/wavelength
 
     # new_entry.data = nx.NXdata(attrs={'interpretation': 'spectrum',
     #                                   'signal': 'I', 'axes': ['Q']})
     y = nx.NXfield(q, name='Q', attrs={'units': r'$\AA^{-1}$'})
     # y = nx.NXfield(r_grid, name='r', attrs={'units': r'$\AA^{-1}$'})
-    x = nx.NXfield(chi_grid, name='chi', attrs={'units': 'deg'})
+    x = nx.NXfield(chi, name='chi', attrs={'units': 'deg'})
     entry.data = nx.NXdata(nx.NXfield(masked_data, name='counts'), [y, x])
     entry.data.attrs['interpretation'] = 'image'
     return
@@ -553,7 +553,7 @@ def polar_cut(root: nx.NXroot, q: float = None, pixel_width: int = 1) -> None:
         k = k+1
     i = counts[index, :]
     i = np.ma.masked_less(i, 0)
-    # i_errors = np.sqrt(np.sum(i,axis=0)).compressed()
+    i_errors = np.sqrt(np.sum(i,axis=0)).compressed()
     i = np.mean(i, axis=0)
     chi = np.ma.masked_array(chi, mask=i.mask).compressed()
     i = i.compressed()
@@ -890,6 +890,7 @@ if __name__ == '__main__':
     # azimutal_integration(file2, mask='/home/achennev/Documents/xeuss/Test_PolarCut/MASQ_TTGQ.edf')
     # q_scale(file2)
     azimutal_integration2D(file2, mask='/home/achennev/Documents/xeuss/Test_PolarCut/MASQ_TTGQ.edf')
+    polar_cut(file2, q=1.3, pixel_width=1)
     # sector_cut(file2)
 
 

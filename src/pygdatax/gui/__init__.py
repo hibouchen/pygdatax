@@ -25,6 +25,7 @@ import yaml
 from pygdatax.icons import getQIcon
 from pygdatax import nxlib, moduledescription
 from pygdatax.instruments import xeuss
+from silx.gui.widgets.WaitingPushButton import WaitingPushButton
 
 
 def get_edf_description(edf_filepath):
@@ -463,11 +464,12 @@ class EdfTreatmentWidget(qt.QWidget):
                                          'and the subtraction files')
 
         # button to treat data
-        self.treatButton = qt.QPushButton('treat selected')
-        self.treatButton.setIcon(getQIcon('gear.ico'))
-        self.treatButton.setToolTip('Perform azimutal integration and \n '
-                                    'data substraction\n'
-                                    'on selected files')
+        # self.treatButton = qt.QPushButton('treat selected')
+        # self.treatButton.setIcon(getQIcon('gear.ico'))
+        # self.treatButton.setToolTip('Perform azimutal integration and \n '
+        #                             'data substraction\n'
+        #                             'on selected files')
+        self.treatButton = WaitingPushButton(parent=self, text='treat selected', icon=getQIcon('gear.ico'))
         # parameter form layout
         formLayout = qt.QFormLayout()
         formLayout.addRow('x0 (pixels):', self.x0LineEdit)
