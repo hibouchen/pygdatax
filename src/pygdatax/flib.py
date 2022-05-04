@@ -459,6 +459,7 @@ def sum_over_roi(image, corners):
     result = sumCenter + sumTop + sumBottom
     return result
 
+
 if __name__ == '__main__':
    import matplotlib.pyplot as plt
    from matplotlib import colors
