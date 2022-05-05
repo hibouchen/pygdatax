@@ -109,10 +109,11 @@ def azimutal_integration(root: nx.NXroot, mask: str = None, x0: float = None, y0
     #                                   'signal': 'I', 'axes': ['Q']})
     entry.data = nx.NXdata()
     # new_entry.data.I = nx.NXfield(i, units='counts')  # uncertainties='I_errors'
-    entry.data.nxsignal = nx.NXfield(i, name='counts', attrs={'interpretation': 'spectrum',
-                                                              'uncertainties': 'counts_errors'})
-    entry.data.counts_errors = sigma
-    entry.data.nxaxes = nx.NXfield(r, name='r', attrs={'units': 'mm', 'uncertainties': 'r_errors'})
+    entry.data.nxsignal = nx.NXfield(i, name='counts', attrs={'interpretation': 'spectrum'})
+                                                              # 'uncertainties': 'counts_errors'})
+
+    entry.data.nxerrors = sigma
+    entry.data.nxaxes = nx.NXfield(r, name='r', attrs={'units': 'mm'})
     entry.data.r_errors = nx.NXfield(dr, attrs={'units': 'mm'})
     # new_entry.data.nxerrors = sigma
     # new_entry.process = nx.NXprocess(program='azimutal integration',
@@ -231,8 +232,8 @@ def resu(root: nx.NXroot, dark_file: str = None, ec_file: str = None, eb_file: s
     fs /= np.cos(theta) ** 3
 
     data = nx.NXdata()
-    data.nxsignal = nx.NXfield(fs.nxsignal.nxdata, name='i', attrs={'units': r'cm$^{-1}$}'})
-    data.nxerrors = fs[fs.nxsignal.attrs['uncertainties']]
+    data.nxsignal = nx.NXfield(fs.nxsignal.nxdata, name='i', attrs={'units': r'cm$^{-1}$'})
+    data.nxerrors = fs.nxerrors
     data.nxaxes = fs.nxaxes
     data.r_errors = fs.r_errors
     del entry['data']
@@ -361,11 +362,6 @@ def resu2D(root: nx.NXroot, dark_file: str = None, ec_file: str = None, eb_file:
     fs /= np.cos(theta) ** 3
 
     data = nx.NXdata(fs, name="i")
-    # data.nxsignal = nx.NXfield(fs.nxsignal.nxdata, name='i', attrs={'units': r'cm$^{-1}$}'})
-
-    # data.nxerrors = fs[fs.nxsignal.attrs['uncertainties']]
-    # data.nxerrors = fs[fs.nxsignal.attrs['uncertainties']]
-    # data.nxaxes = fs.nxaxes
     print('attrs')
     print(data.nxsignal.attrs)
     # data.r_errors = fs.r_errors
@@ -460,7 +456,7 @@ def q_scale(root: nx.NXroot, distance: float = None) -> None:
         print('the last entry data does not present r fields')
         return
     r = entry.data.r.nxdata
-    dr = entry.data[entry.data.r.attrs['uncertainties']].nxdata
+    dr = entry.data.r_errors.nxdata
     wavelength = entry.instrument.source.incident_wavelength
     if distance is None:
         distance = entry.instrument.detector.distance.nxdata
@@ -481,7 +477,7 @@ def q_scale(root: nx.NXroot, distance: float = None) -> None:
     l = root[last_key].instrument.collimator.distance.nxdata
     dlsurl = root[last_key].instrument.source.incident_wavelength_spread.nxdata
     q, dq = flib.qResolSlits(r, dr, wavelength, dlsurl, x1, y1, x2, y2, l1, l2, l)
-    data.nxaxes = nx.NXfield(q, name='Q', attrs={'units': r'$\AA^{-1}$', 'uncertainties': 'Q_errors'})
+    data.nxaxes = nx.NXfield(q, name='Q', attrs={'units': r'$\AA^{-1}$'})#, 'uncertainties': 'Q_errors'})
     data.Q_errors = nx.NXfield(dq, name='Q_errors', attrs={'units': r'$\AA^{-1}$'})
     del root[last_key + '/data']
     entry.data = data

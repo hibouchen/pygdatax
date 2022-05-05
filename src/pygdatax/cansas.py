@@ -2,7 +2,7 @@ import nexusformat.nexus as nx
 import fabio
 
 
-def createEmptyNXcansas(filenanme, detector_numer=1, ):
+def createEmptyNXcansas(filenanme, detector_numer=1):
     root = nx.NXroot()
     root.attrs['default'] = 'entry'
     root.attrs['NX_class'] = b'NXroot'
@@ -11,7 +11,7 @@ def createEmptyNXcansas(filenanme, detector_numer=1, ):
     entry.attrs['version'] = '1.1'
     entry.title = nx.NXfield(value='')
     entry.run = nx.NXfield(value='')
-    entry.definition = nx.NXfield(definition='NXcanSAS')
+    entry.definition = nx.NXfield(definition='NXpySAS')
     # entry.date=nx.NXfield(date=)
     # building instrument
     instrument = nx.NXinstrument(description='Xeuss')
@@ -22,15 +22,7 @@ def createEmptyNXcansas(filenanme, detector_numer=1, ):
                          y_gap=nx.NXfield(y_gap, attrs={'units': 'mm'}))
     # TO DO : find good distance
     collimator = nx.NXcollimator(length=nx.NXfield(1200, units='mm'),
-                                 distance=nx.NXfield(200, units='mm'),
-                                 s1bot=nx.NXfield(float(header['s1bot']), attrs={'units': 'mm'}),
-                                 s1top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
-                                 s1hl=nx.NXfield(float(header['s1hl']), attrs={'units': 'mm'}),
-                                 s1hr=nx.NXfield(float(header['s1hr']), attrs={'units': 'mm'}),
-                                 s2bot=nx.NXfield(float(header['s1bot']), attrs={'units': 'mm'}),
-                                 s2top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
-                                 s2hl=nx.NXfield(float(header['s2hl']), attrs={'units': 'mm'}),
-                                 s2hr=nx.NXfield(float(header['s2hr']), attrs={'units': 'mm'}))
+                                 distance=nx.NXfield(200, units='mm'))
     # instrument/detector
     dist = float(header['SampleDistance']) * 1000
     detx = float(header['detx'])
