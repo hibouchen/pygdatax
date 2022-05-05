@@ -2,7 +2,7 @@ import nexusformat.nexus as nx
 import fabio
 
 
-def createEmptyNXcansas(filenanme, detector_numer=1):
+def createEmptyNXpygdatax(filenanme, detector_numer=1):
     root = nx.NXroot()
     root.attrs['default'] = 'entry'
     root.attrs['NX_class'] = b'NXroot'
@@ -11,7 +11,7 @@ def createEmptyNXcansas(filenanme, detector_numer=1):
     entry.attrs['version'] = '1.1'
     entry.title = nx.NXfield(value='')
     entry.run = nx.NXfield(value='')
-    entry.definition = nx.NXfield(definition='NXpySAS')
+    entry.definition = nx.NXfield(definition='NXpygdatax')
     # entry.date=nx.NXfield(date=)
     # building instrument
     instrument = nx.NXinstrument(description='Xeuss')
