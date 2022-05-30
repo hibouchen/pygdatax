@@ -235,8 +235,8 @@ class EdfRxTreatmentWidget(qt.QWidget):
         self.table.fileSelectedChanged.connect(self.on_selectionChanged)
         self.treatButton.clicked.connect(self.treat)
         # parameter signal
-        self.x0LineEdit.textChanged.connect(self.on_parameters_changed)
-        self.y0LineEdit.textChanged.connect(self.on_parameters_changed)
+        self.x0LineEdit.textEdited.connect(self.on_parameters_changed)
+        self.y0LineEdit.textEdited.connect(self.on_parameters_changed)
         self.distanceLineEdit.textChanged.connect(self.on_parameters_changed)
         self.offsetLineEdit.textChanged.connect(self.on_parameters_changed)
         self.roiWidthLineEdit.textChanged.connect(self.on_parameters_changed)
@@ -409,6 +409,7 @@ class EdfViewerRX(gui.DataView):
         self.roiManager.disconnect()
         roisList = self.roiManager.getRois()
         for r in roisList:
+            # if not isinstance(r, CrossROI):
             self.roiManager.removeRoi(r)
         currentRoi = RectangleROI()
         currentRoi.setGeometry(origin=[roi[0], roi[1]], size=[roi[2] - roi[0], roi[3] - roi[1]])
@@ -494,6 +495,7 @@ class NexusRxViewer(gui.DataView):
         self._browser.setValue(0)
         self._browser.show()
         self.addImage(nxstack.nxsignal[:, :, 0])
+
 
 class XeussRxMainWindow(qt.QMainWindow):
     """

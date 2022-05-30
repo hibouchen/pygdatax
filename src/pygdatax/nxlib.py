@@ -152,7 +152,8 @@ def build_nexus_from_edf(filename):
                              y_pixel_size=nx.NXfield(pixSize2, attrs={'units': 'mm'}),
                              description='Pilatus 1M',
                              pixel_mask_applied=False,
-                             pixel_mask=np.zeros_like(fileObj.data))
+                             pixel_mask=np.zeros_like(fileObj.data)
+                             )
     # instrument/source
     wvl = float(header['WaveLength']) * 1e10
     sizeX = float(header['s1hr']) + float(header['s1hl'])

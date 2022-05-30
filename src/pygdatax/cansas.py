@@ -2,7 +2,7 @@ import nexusformat.nexus as nx
 import fabio
 
 
-def createEmptyNXpygdatax(filenanme, detector_numer=1):
+def createEmptyNXsas(filenanme, detector_number=1, instrument_name='genericSAS'):
     root = nx.NXroot()
     root.attrs['default'] = 'entry'
     root.attrs['NX_class'] = b'NXroot'
@@ -14,12 +14,10 @@ def createEmptyNXpygdatax(filenanme, detector_numer=1):
     entry.definition = nx.NXfield(definition='NXpygdatax')
     # entry.date=nx.NXfield(date=)
     # building instrument
-    instrument = nx.NXinstrument(description='Xeuss')
-    y_gap = float(header['s2bot']) + float(header['s2top'])
-    x_gap = float(header['s2hr']) + float(header['s2hl'])
+    instrument = nx.NXinstrument(description=instrument_name)
     # intrument/aperture
-    aperture = nx.NXslit(x_gap=nx.NXfield(x_gap, attrs={'units': 'mm'}),
-                         y_gap=nx.NXfield(y_gap, attrs={'units': 'mm'}))
+    aperture = nx.NXslit(x_gap=nx.NXfield(0, attrs={'units': 'mm'}),
+                         y_gap=nx.NXfield(0, attrs={'units': 'mm'}))
     # TO DO : find good distance
     collimator = nx.NXcollimator(length=nx.NXfield(1200, units='mm'),
                                  distance=nx.NXfield(200, units='mm'))
@@ -41,7 +39,8 @@ def createEmptyNXpygdatax(filenanme, detector_numer=1):
                              y_pixel_size=nx.NXfield(pixSize2, attrs={'units': 'mm'}),
                              description='Pilatus 1M',
                              pixel_mask_applied=False,
-                             pixel_mask=np.zeros_like(fileObj.data))
+                             pixel_mask = np.zeros_like(fileObj.data)
+                             )
     # instrument/source
     wvl = float(header['WaveLength']) * 1e10
     sizeX = float(header['s1hr']) + float(header['s1hl'])

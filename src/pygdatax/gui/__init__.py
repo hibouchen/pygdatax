@@ -588,7 +588,10 @@ class EdfTreatmentWidget(qt.QWidget):
                 dic['distance'] = float(self.distanceLineEdit.text())
             except ValueError:
                 dic['distance'] = None
-            dic['nbins'] = int(self.binsLineEdit.text())
+            try:
+                dic['nbins'] = int(self.binsLineEdit.text())
+            except ValueError:
+                dic['nbins'] = 900
             dic['mask_file'] = self.table.maskFile
             dic['dark_file'] = self.table.darkFile
             dic['ec_file'] = self.table.emptyCellFile
@@ -627,14 +630,22 @@ class EdfTreatmentWidget(qt.QWidget):
             else:
                 self.binsLineEdit.setText('900')
             if self.table.directory:
-                if os.path.dirname(params['ec_file']) == self.table.directory:
-                    self.table.emptyCellFile = params['ec_file']
-                if os.path.dirname(params['dark_file']) == self.table.directory:
-                    self.table.darkFile = params['dark_file']
-                if os.path.dirname(params['eb_file']) == self.table.directory:
-                    self.table.emptyBeamFile = params['eb_file']
-                if os.path.dirname(params['mask_file']) == self.table.directory:
-                    self.table.maskFile = params['mask_file']
+                if params['ec_file']:
+                    if Path(os.path.dirname(params['ec_file'])) == self.table.directory and \
+                            os.path.exists(params['ec_file']):
+                        self.table.emptyCellFile = params['ec_file']
+                if params['dark_file']:
+                    if Path(os.path.dirname(params['dark_file'])) == self.table.directory and \
+                            os.path.exists(params['dark_file']):
+                        self.table.darkFile = params['dark_file']
+                if params['eb_file']:
+                    if Path(os.path.dirname(params['eb_file'])) == self.table.directory and \
+                            os.path.exists(params['eb_file']):
+                        self.table.emptyBeamFile = params['eb_file']
+                if params['mask_file']:
+                    if Path(os.path.dirname(params['mask_file'])) == self.table.directory and \
+                            os.path.exists(params['mask_file']):
+                        self.table.maskFile = params['mask_file']
                 self.table.refresh()
 
 
