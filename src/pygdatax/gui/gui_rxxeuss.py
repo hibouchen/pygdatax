@@ -528,6 +528,21 @@ class XeussRxMainWindow(qt.QMainWindow):
         self.plotWindow.displayRoi(roi)
 
 
+def main():
+    # unlock hdf5 files for file access during plotting
+    os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
+    # warnings.filterwarnings("ignore", category=mplDeprecation)
+    app = qt.QApplication([])
+    # sys.excepthook = qt.exceptionHandler
+    window = XeussRxMainWindow()
+    window.show()
+    result = app.exec_()
+    # remove ending warnings relative to QTimer
+    app.deleteLater()
+    sys.exit(result)
+
+
+
 if __name__ == '__main__':
     import sys
     import pygdatax.gui

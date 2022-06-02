@@ -29,7 +29,7 @@ required_packages = [
 
 setup(
     name='pygdatax',
-    version='0.1.12',
+    version='0.1.13',
     url='',
     license='',
     author='achennev',
@@ -41,7 +41,8 @@ setup(
     install_requires=required_packages,
     include_package_data=True,
     entry_points={'console_scripts': {'pygdatax_gui=pygdatax.gui.gui_xeuss:main',
-                                      'pygdatax_log=pygdatax.gui.gui_log:main'}}
+                                      'pygdatax_log=pygdatax.gui.gui_log:main',
+                                      'pygdatax_rx=pygdatax.gui.gui_rxxeuss:main'}}
 )
 # packages=[find_packages(where="src"])
 # package_dir = {"": "src"},
