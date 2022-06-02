@@ -256,6 +256,7 @@ class LogMainWindow(qt.QWidget):
     def plot_scan(self, new_item, prev_item):
         indexes = self.table.selectedIndexes()
         self.plotWindow.clear()
+        self.plotWindow.setGraphYLabel('counts')
         for index in indexes:
             scan_dict = self.model.getScan(index)
             if scan_dict:
@@ -263,6 +264,7 @@ class LogMainWindow(qt.QWidget):
                 x = scan_dict['x']
                 roi0 = scan_dict['roi0']
                 ct0 = scan_dict['ct0']
+                self.plotWindow.setGraphXLabel(scan_dict['motor_name'])
                 self.plotWindow.addCurve(x, roi0, legend='roi0 ' + '#S' + str(index.row()+1))
                 self.plotWindow.addCurve(x, ct0, legend='ct0 ' + '#S' + str(index.row()+1))
 
