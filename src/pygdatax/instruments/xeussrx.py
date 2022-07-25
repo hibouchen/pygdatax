@@ -254,6 +254,48 @@ def off_specular_map(root: nx.NXroot) -> None:
 
 
 @nxlib.rxtreatment_function
+def off_specular_map_bis(root: nx.NXroot) -> None:
+    """
+    compute the off specular data
+    Args:
+        root:
+
+    Returns:
+
+    """
+    nPoints = len(root.raw_data.sample.om.nxdata)
+    imageShape = root.raw_data.direct_beam.data.data.nxdata.shape
+    offMap = np.empty((imageShape[0], nPoints))
+    # stack = root.raw_data.image_stack.data.nxdata
+    x0 = root.raw_data.direct_beam.x0.nxdata
+    y0 = root.raw_data.direct_beam.y0.nxdata
+    roi_width = root.raw_data.direct_beam.roi_width.nxdata
+    distance = root.raw_data.instrument.detector.distance.nxdata
+    alphai = root.raw_data.sample.om.nxdata - root.raw_data.sample.offset.nxdata
+    alphaf = np.zeros(nPoints+imageShape[0])
+    alphaf = np.arctan((y0 - np.arange(imageShape[0])) * 0.172 / distance) / 2 * 180 / np.pi
+    roi = [x0 - roi_width / 2, 0, x0 + roi_width / 2, imageShape[0]]
+    for i in range(nPoints):
+        d = root.raw_data.image_stack.data[i, :, :]
+        cropM = flib.crop_image(d.nxdata, roi)
+        offMap[:, i] = np.sum(cropM, axis=1) / root.raw_data.sample.count_time.nxdata[i]
+    # q = np.sin(np.deg2rad(alphai+alphaf))*4*np.pi/1.542
+    offData = nx.NXdata()
+    offData.nxsignal = nx.NXfield(offMap, name='data')
+    offData.nxaxes = [nx.NXfield(alphaf, name='alpha_f', attrs={'units': 'deg'}),
+                      nx.NXfield(alphai, name='alpha_i', attrs={'units': 'deg'})
+                      ]
+    offData.attrs['interpretation'] = "image"
+
+    entry = nx.NXentry()
+    entry.attrs['default'] = 'data'
+    entry.data = offData
+    if 'off_specular' in root.keys():
+        del root['off_specular']
+    root.off_specular = entry
+
+
+@nxlib.rxtreatment_function
 def remap_offspecular(root: nx.NXroot, qx_bins: int = 500, qz_bins: int = 500) -> None:
     """
     remap the angular off specualr map to qx, qz off specular map and store it with the off_specular entry
