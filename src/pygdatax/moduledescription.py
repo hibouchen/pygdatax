@@ -56,7 +56,7 @@ class FunctionDescription(object):
 
     def makeCommandLine(self, *args, **kwargs):
         commandLine = self.function_name+'('
-        #popup postional argument from kwargs
+        # popup postional argument from kwargs
         args_in_kwargs = []
         for key in kwargs:
             if key in self.args_name:

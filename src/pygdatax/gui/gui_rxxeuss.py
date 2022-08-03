@@ -3,6 +3,9 @@ from silx.math.fit import fittheories
 from silx.math.fit import FitManager, FitTheory
 from silx.gui.plot.items.roi import RectangleROI, CrossROI
 from silx.gui.widgets.FrameBrowser import HorizontalSliderWithBrowser
+from silx.gui.hdf5 import Hdf5TreeView, Hdf5TreeModel, NexusSortFilterProxyModel
+from silx.gui import icons
+import silx.io
 from pygdatax.icons import getQIcon
 import os
 from pathlib import Path
@@ -417,61 +420,61 @@ class EdfViewerRX(gui.DataView):
         self.roiManager.sigRoiAdded.connect(self.updateAddedRegionOfInterest)
 
 
-class NexusRXTreeWidget(qt.QWidget):
-    operationPerformed = qt.pyqtSignal()
-    selectedNodeChanged = qt.pyqtSignal(list)
-
-    def __init__(self):
-        super(NexusRXTreeWidget, self).__init__()
-        """Silx HDF5 TreeView"""
-        self.treeview = hdf5.Hdf5TreeView(self)
-        treemodel = hdf5.Hdf5TreeModel(self.treeview,
-                                       ownFiles=True
-                                       )
-        # treemodel.sigH5pyObjectLoaded.connect(self.__h5FileLoaded)
-        # treemodel.sigH5pyObjectRemoved.connect(self.__h5FileRemoved)
-        # treemodel.sigH5pyObjectSynchronized.connect(self.__h5FileSynchonized)
-        treemodel.setDatasetDragEnabled(False)
-        # self.treeview.setModel(treemodel)
-        self.__treeModelSorted = gui.hdf5.NexusSortFilterProxyModel(self.treeview)
-        self.__treeModelSorted.setSourceModel(treemodel)
-        self.__treeModelSorted.sort(0, qt.Qt.AscendingOrder)
-        self.__treeModelSorted.setSortCaseSensitivity(qt.Qt.CaseInsensitive)
-        self.treeview.setModel(self.__treeModelSorted)
-        self.treeview.setSelectionMode(qt.QAbstractItemView.ExtendedSelection)
-        # layout
-        # hlayout.addWidget(self.sync_btn)
-        vlayout = qt.QVBoxLayout()
-        vlayout.addWidget(self.treeview)
-        self.setLayout(vlayout)
-
-        # connect signals
-        # self.sync_btn.clicked.connect(self.sync_all)
-        self.treeview.selectionModel().selectionChanged.connect(self.on_tree_selection)
-
-    def load_files(self, files):
-        model = self.treeview.findHdf5TreeModel()
-        model.clear()
-        for file in files:
-            model.insertFile(file, row=-1)
-        self.treeview.expandToDepth(0)
-
-    def sync_all(self):
-        model = self.treeview.findHdf5TreeModel()
-        nrow = model.rowCount()
-
-        for n in range(nrow):
-            index = model.index(n, 0, qt.QModelIndex())
-            node = model.nodeFromIndex(index)
-            filename = node.obj.filename
-            model.removeH5pyObject(node.obj)
-            model.insertFile(filename, row=n)
-        self.treeview.expandToDepth(0)
-        self.operationPerformed.emit()
-
-    def on_tree_selection(self):
-        selected = list(self.treeview.selectedH5Nodes())
-        self.selectedNodeChanged.emit(selected)
+# class NexusRXTreeWidget(qt.QWidget):
+#     operationPerformed = qt.pyqtSignal()
+#     selectedNodeChanged = qt.pyqtSignal(list)
+#
+#     def __init__(self):
+#         super(NexusRXTreeWidget, self).__init__()
+#         """Silx HDF5 TreeView"""
+#         self.treeview = hdf5.Hdf5TreeView(self)
+#         treemodel = hdf5.Hdf5TreeModel(self.treeview,
+#                                        ownFiles=True
+#                                        )
+#         # treemodel.sigH5pyObjectLoaded.connect(self.__h5FileLoaded)
+#         # treemodel.sigH5pyObjectRemoved.connect(self.__h5FileRemoved)
+#         # treemodel.sigH5pyObjectSynchronized.connect(self.__h5FileSynchonized)
+#         treemodel.setDatasetDragEnabled(False)
+#         # self.treeview.setModel(treemodel)
+#         self.__treeModelSorted = gui.hdf5.NexusSortFilterProxyModel(self.treeview)
+#         self.__treeModelSorted.setSourceModel(treemodel)
+#         self.__treeModelSorted.sort(0, qt.Qt.AscendingOrder)
+#         self.__treeModelSorted.setSortCaseSensitivity(qt.Qt.CaseInsensitive)
+#         self.treeview.setModel(self.__treeModelSorted)
+#         self.treeview.setSelectionMode(qt.QAbstractItemView.ExtendedSelection)
+#         # layout
+#         # hlayout.addWidget(self.sync_btn)
+#         vlayout = qt.QVBoxLayout()
+#         vlayout.addWidget(self.treeview)
+#         self.setLayout(vlayout)
+#
+#         # connect signals
+#         # self.sync_btn.clicked.connect(self.sync_all)
+#         self.treeview.selectionModel().selectionChanged.connect(self.on_tree_selection)
+#
+#     def load_files(self, files):
+#         model = self.treeview.findHdf5TreeModel()
+#         model.clear()
+#         for file in files:
+#             model.insertFile(file, row=-1)
+#         self.treeview.expandToDepth(0)
+#
+#     def sync_all(self):
+#         model = self.treeview.findHdf5TreeModel()
+#         nrow = model.rowCount()
+#
+#         for n in range(nrow):
+#             index = model.index(n, 0, qt.QModelIndex())
+#             node = model.nodeFromIndex(index)
+#             filename = node.obj.filename
+#             model.removeH5pyObject(node.obj)
+#             model.insertFile(filename, row=n)
+#         self.treeview.expandToDepth(0)
+#         self.operationPerformed.emit()
+#
+#     def on_tree_selection(self):
+#         selected = list(self.treeview.selectedH5Nodes())
+#         self.selectedNodeChanged.emit(selected)
 
 
 class NexusRxViewer(gui.DataView):
@@ -528,6 +531,389 @@ class XeussRxMainWindow(qt.QMainWindow):
         self.plotWindow.displayRoi(roi)
 
 
+class NexusRxTreeWidget(qt.QWidget):
+
+    def __init__(self):
+        super(NexusRxTreeWidget, self).__init__()
+        self.__treeview = Hdf5TreeView(self)
+        treeModel = Hdf5TreeModel(self.__treeview, ownFiles=False)
+        # treeModel.sigH5pyObjectLoaded.connect(self.__h5FileLoaded)
+        # treeModel.sigH5pyObjectRemoved.connect(self.__h5FileRemoved)
+        # treeModel.sigH5pyObjectSynchronized.connect(self.__h5FileSynchonized)
+        treeModel.setDatasetDragEnabled(True)
+        self.__treeModelSorted = NexusSortFilterProxyModel(self.__treeview)
+        self.__treeModelSorted.setSourceModel(treeModel)
+        self.__treeModelSorted.sort(0, qt.Qt.AscendingOrder)
+        self.__treeModelSorted.setSortCaseSensitivity(qt.Qt.CaseInsensitive)
+        self.__treeview.setModel(self.__treeModelSorted)
+        self.__treeview.setSelectionMode(qt.QAbstractItemView.ExtendedSelection)
+        self.__treeview.addContextMenuCallback(self.customContextMenu)
+
+        self._treeWindow = self._createTreeWindow(self.__treeview)
+        # layout
+        layout = qt.QVBoxLayout()
+        layout.addWidget(self._treeWindow)
+        self.setLayout(layout)
+
+    def _createTreeWindow(self, treeView):
+        toolbar = qt.QToolBar(self)
+        toolbar.setIconSize(qt.QSize(16, 16))
+        toolbar.setStyleSheet("QToolBar { border: 0px }")
+
+        action = qt.QAction(toolbar)
+        action.setIcon(icons.getQIcon("view-refresh"))
+        action.setText("Refresh")
+        action.setToolTip("Refresh all selected items")
+        action.triggered.connect(self.__refreshSelected)
+        action.setShortcut(qt.QKeySequence(qt.Qt.Key_F5))
+        toolbar.addAction(action)
+        treeView.addAction(action)
+        self.__refreshAction = action
+
+        # Another shortcut for refresh
+        action = qt.QAction(toolbar)
+        action.setShortcut(qt.QKeySequence(qt.Qt.ControlModifier + qt.Qt.Key_R))
+        treeView.addAction(action)
+        # action.triggered.connect(self.__refreshSelected)
+
+        action = qt.QAction(toolbar)
+        # action.setIcon(icons.getQIcon("view-refresh"))
+        action.setText("Close")
+        action.setToolTip("Close selected item")
+        action.triggered.connect(self.__removeSelected)
+        action.setShortcut(qt.QKeySequence(qt.Qt.Key_Delete))
+        treeView.addAction(action)
+        self.__closeAction = action
+
+        toolbar.addSeparator()
+
+        action = qt.QAction(toolbar)
+        action.setIcon(icons.getQIcon("tree-expand-all"))
+        action.setText("Expand all")
+        action.setToolTip("Expand all selected items")
+        action.triggered.connect(self.__expandAllSelected)
+        action.setShortcut(qt.QKeySequence(qt.Qt.ControlModifier + qt.Qt.Key_Plus))
+        toolbar.addAction(action)
+        treeView.addAction(action)
+        self.__expandAllAction = action
+
+        action = qt.QAction(toolbar)
+        action.setIcon(icons.getQIcon("tree-collapse-all"))
+        action.setText("Collapse all")
+        action.setToolTip("Collapse all selected items")
+        action.triggered.connect(self.__collapseAllSelected)
+        action.setShortcut(qt.QKeySequence(qt.Qt.ControlModifier + qt.Qt.Key_Minus))
+        toolbar.addAction(action)
+        treeView.addAction(action)
+        self.__collapseAllAction = action
+
+        action = qt.QAction("&Sort file content", toolbar)
+        action.setIcon(icons.getQIcon("tree-sort"))
+        action.setToolTip("Toggle sorting of file content")
+        action.setCheckable(True)
+        action.setChecked(True)
+        action.triggered.connect(self.setContentSorted)
+        toolbar.addAction(action)
+        treeView.addAction(action)
+        self._sortContentAction = action
+
+        widget = qt.QWidget(self)
+        layout = qt.QVBoxLayout(widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(toolbar)
+        layout.addWidget(treeView)
+        return widget
+
+    def __refreshSelected(self):
+        """Refresh all selected items
+        """
+        qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
+
+        selection = self.__treeview.selectionModel()
+        indexes = selection.selectedIndexes()
+        selectedItems = []
+        model = self.__treeview.model()
+        h5files = set([])
+        while len(indexes) > 0:
+            index = indexes.pop(0)
+            if index.column() != 0:
+                continue
+            h5 = model.data(index, role=Hdf5TreeModel.H5PY_OBJECT_ROLE)
+            rootIndex = index
+            # Reach the root of the tree
+            while rootIndex.parent().isValid():
+                rootIndex = rootIndex.parent()
+            rootRow = rootIndex.row()
+            relativePath = self.__getRelativePath(model, rootIndex, index)
+            selectedItems.append((rootRow, relativePath))
+            h5files.add(h5.file)
+
+        if len(h5files) == 0:
+            qt.QApplication.restoreOverrideCursor()
+            return
+
+        model = self.__treeview.findHdf5TreeModel()
+        for h5 in h5files:
+            self.__synchronizeH5pyObject(h5)
+
+        model = self.__treeview.model()
+        itemSelection = qt.QItemSelection()
+        for rootRow, relativePath in selectedItems:
+            rootIndex = model.index(rootRow, 0, qt.QModelIndex())
+            index = self.__indexFromPath(model, rootIndex, relativePath)
+            if index is None:
+                continue
+            indexEnd = model.index(index.row(), model.columnCount() - 1, index.parent())
+            itemSelection.select(index, indexEnd)
+        selection.select(itemSelection, qt.QItemSelectionModel.ClearAndSelect)
+
+        qt.QApplication.restoreOverrideCursor()
+
+    def __removeSelected(self):
+        """Close selected items"""
+        qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
+
+        selection = self.__treeview.selectionModel()
+        indexes = selection.selectedIndexes()
+        selectedItems = []
+        model = self.__treeview.model()
+        h5files = set([])
+        while len(indexes) > 0:
+            index = indexes.pop(0)
+            if index.column() != 0:
+                continue
+            h5 = model.data(index, role=Hdf5TreeModel.H5PY_OBJECT_ROLE)
+            rootIndex = index
+            # Reach the root of the tree
+            while rootIndex.parent().isValid():
+                rootIndex = rootIndex.parent()
+            rootRow = rootIndex.row()
+            relativePath = self.__getRelativePath(model, rootIndex, index)
+            selectedItems.append((rootRow, relativePath))
+            h5files.add(h5.file)
+
+        if len(h5files) != 0:
+            model = self.__treeview.findHdf5TreeModel()
+            for h5 in h5files:
+                row = model.h5pyObjectRow(h5)
+                model.removeH5pyObject(h5)
+
+        qt.QApplication.restoreOverrideCursor()
+
+    def __synchronizeH5pyObject(self, h5):
+        model = self.__treeview.findHdf5TreeModel()
+        # This is buggy right now while h5py do not allow to close a file
+        # while references are still used.
+        # FIXME: The architecture have to be reworked to support this feature.
+        # model.synchronizeH5pyObject(h5)
+
+        filename = h5.filename
+        row = model.h5pyObjectRow(h5)
+        index = self.__treeview.model().index(row, 0, qt.QModelIndex())
+        paths = self.__getPathFromExpandedNodes(self.__treeview, index)
+        model.removeH5pyObject(h5)
+        model.insertFile(filename, row)
+        index = self.__treeview.model().index(row, 0, qt.QModelIndex())
+        self.__expandNodesFromPaths(self.__treeview, index, paths)
+
+    def __getRelativePath(self, model, rootIndex, index):
+        """Returns a relative path from an index to his rootIndex.
+        If the path is empty the index is also the rootIndex.
+        """
+        path = ""
+        while index.isValid():
+            if index == rootIndex:
+                return path
+            name = model.data(index)
+            if path == "":
+                path = name
+            else:
+                path = name + "/" + path
+            index = index.parent()
+
+        # index is not a children of rootIndex
+        raise ValueError("index is not a children of the rootIndex")
+
+    def __getPathFromExpandedNodes(self, view, rootIndex):
+        """Return relative path from the root index of the extended nodes"""
+        model = view.model()
+        rootPath = None
+        paths = []
+        indexes = [rootIndex]
+        while len(indexes):
+            index = indexes.pop(0)
+            if not view.isExpanded(index):
+                continue
+
+            node = model.data(index, role=Hdf5TreeModel.H5PY_ITEM_ROLE)
+            path = node._getCanonicalName()
+            if rootPath is None:
+                rootPath = path
+            path = path[len(rootPath):]
+            paths.append(path)
+
+            for child in range(model.rowCount(index)):
+                childIndex = model.index(child, 0, index)
+                indexes.append(childIndex)
+        return paths
+
+    def __expandNodesFromPaths(self, view, rootIndex, paths):
+        model = view.model()
+        for path in paths:
+            index = self.__indexFromPath(model, rootIndex, path)
+            if index is not None:
+                view.setExpanded(index, True)
+
+    def __indexFromPath(self, model, rootIndex, path):
+        elements = path.split("/")
+        if elements[0] == "":
+            elements.pop(0)
+        index = rootIndex
+        while len(elements) != 0:
+            element = elements.pop(0)
+            found = False
+            for child in range(model.rowCount(index)):
+                childIndex = model.index(child, 0, index)
+                name = model.data(childIndex)
+                if element == name:
+                    index = childIndex
+                    found = True
+                    break
+            if not found:
+                return None
+        return index
+
+    def __expandAllSelected(self):
+        """Expand all selected items of the tree.
+        The depth is fixed to avoid infinite loop with recurssive links.
+        """
+        qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
+
+        selection = self.__treeview.selectionModel()
+        indexes = selection.selectedIndexes()
+        model = self.__treeview.model()
+        while len(indexes) > 0:
+            index = indexes.pop(0)
+            if isinstance(index, tuple):
+                index, depth = index
+            else:
+                depth = 0
+            if index.column() != 0:
+                continue
+
+            if depth > 10:
+                # Avoid infinite loop with recursive links
+                break
+
+            if model.hasChildren(index):
+                self.__treeview.setExpanded(index, True)
+                for row in range(model.rowCount(index)):
+                    childIndex = model.index(row, 0, index)
+                    indexes.append((childIndex, depth + 1))
+        qt.QApplication.restoreOverrideCursor()
+
+    def __collapseAllSelected(self):
+        """Collapse all selected items of the tree.
+        The depth is fixed to avoid infinite loop with recurssive links.
+        """
+        selection = self.__treeview.selectionModel()
+        indexes = selection.selectedIndexes()
+        model = self.__treeview.model()
+        while len(indexes) > 0:
+            index = indexes.pop(0)
+            if isinstance(index, tuple):
+                index, depth = index
+            else:
+                depth = 0
+            if index.column() != 0:
+                continue
+
+            if depth > 10:
+                # Avoid infinite loop with recursive links
+                break
+
+            if model.hasChildren(index):
+                self.__treeview.setExpanded(index, False)
+                for row in range(model.rowCount(index)):
+                    childIndex = model.index(row, 0, index)
+                    indexes.append((childIndex, depth + 1))
+
+    def isContentSorted(self):
+        """Returns whether the file content is sorted or not.
+        :rtype: bool
+        """
+        return self.__treeview.model() is self.__treeModelSorted
+
+    def setContentSorted(self, sort):
+        """Set whether file content should be sorted or not.
+        :param bool sort:
+        """
+        sort = bool(sort)
+        if sort != self.isContentSorted():
+
+            # save expanded nodes
+            pathss = []
+            root = qt.QModelIndex()
+            model = self.__treeview.model()
+            for i in range(model.rowCount(root)):
+                index = model.index(i, 0, root)
+                paths = self.__getPathFromExpandedNodes(self.__treeview, index)
+                pathss.append(paths)
+
+            self.__treeview.setModel(
+                self.__treeModelSorted if sort else self.__treeModelSorted.sourceModel())
+            self._sortContentAction.setChecked(self.isContentSorted())
+
+            # restore expanded nodes
+            model = self.__treeview.model()
+            for i in range(model.rowCount(root)):
+                index = model.index(i, 0, root)
+                paths = pathss.pop(0)
+                self.__expandNodesFromPaths(self.__treeview, index, paths)
+
+    def customContextMenu(self, event):
+        """Called to populate the context menu
+        :param silx.gui.hdf5.Hdf5ContextMenuEvent event: Event
+            containing expected information to populate the context menu
+        """
+        selectedObjects = event.source().selectedH5Nodes(ignoreBrokenLinks=False)
+        menu = event.menu()
+
+        if not menu.isEmpty():
+            menu.addSeparator()
+
+        for obj in selectedObjects:
+            h5 = obj.h5py_object
+
+            name = obj.name
+            if name.startswith("/"):
+                name = name[1:]
+            if name == "":
+                name = "the root"
+
+            action = qt.QAction("Show %s" % name, event.source())
+            # action.triggered.connect(lambda: self.displayData(h5))
+            menu.addAction(action)
+            #
+            # if silx.io.is_dataset(h5):
+            #     action = qt.QAction("Use as a new custom signal", event.source())
+            #     action.triggered.connect(lambda: self.useAsNewCustomSignal(h5))
+            #     menu.addAction(action)
+            #
+            # if silx.io.is_group(h5) and silx.io.nxdata.is_valid_nxdata(h5):
+            #     action = qt.QAction("Use as a new custom NXdata", event.source())
+            #     action.triggered.connect(lambda: self.useAsNewCustomNxdata(h5))
+            #     menu.addAction(action)
+
+            if silx.io.is_file(h5):
+                action = qt.QAction("Close %s" % obj.local_filename, event.source())
+                action.triggered.connect(lambda: self.__treeview.findHdf5TreeModel().removeH5pyObject(h5))
+                menu.addAction(action)
+                action = qt.QAction("Synchronize %s" % obj.local_filename, event.source())
+                action.triggered.connect(lambda: self.__synchronizeH5pyObject(h5))
+                menu.addAction(action)
+
 def main():
     # unlock hdf5 files for file access during plotting
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
@@ -558,9 +944,12 @@ if __name__ == '__main__':
     app = qt.QApplication([])
     # w = EdfRxTreatmentWidget()
     # w.directoryLineEdit.setText('/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH1_10_1000_pos1')
-    w = XeussRxMainWindow()
-    w.edfWidget.directoryLineEdit.setText('/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH1_10_1000_pos1')
-    # w = EdfViewerRX()
+    # w = XeussRxMainWindow()
+    # w.edfWidget.directoryLineEdit.setText('/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH1_10_1000_pos1')
+    w = NexusRxTreeWidget()
+    #
+    # model = w._treeview.findHdf5TreeModel()
+    # model.insertFile('/home/achennev/Bureau/PIL pour tiago/2020-10-22-TOC/2020-10-22-TOC_0_52473.nxs')
     # w = NexusRxViewer()
     w.show()
     result = app.exec_()
