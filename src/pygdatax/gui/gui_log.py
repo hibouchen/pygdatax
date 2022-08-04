@@ -155,7 +155,7 @@ class LogTableModel(qt.QAbstractTableModel):
 
     def loadSpecFile(self, specfile):
         self.layoutAboutToBeChanged.emit()
-        self._data = SpecFile(specfile)
+        self._data = SpecFile(specfile.encode('utf8'))
         self._specfile = specfile
         self._motorDict = {}
         motor_keys = []
