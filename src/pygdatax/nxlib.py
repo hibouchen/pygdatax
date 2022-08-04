@@ -112,7 +112,7 @@ def build_nexus_from_edf(filename):
     entry = nx.NXentry()
     entry.attrs['default'] = 'data'
     entry.attrs['version'] = '1.0'
-    entry.title = nx.NXfield(value=header['title'])
+    entry.title = nx.NXfield(value=header['Comment'])
     entry.run = nx.NXfield(value=header['run'])
     entry.definition = nx.NXfield(definition='NXsas')
     # entry.date=nx.NXfield(date=)
@@ -215,11 +215,11 @@ def build_rxnexus_from_edf(fileList, directBeamFile, outputFile,
     root.attrs['default'] = 'raw_data'
     root.attrs['NX_class'] = b'NXroot'
     entry = nx.NXentry()
-    entry.title = nx.NXfield(value=header['title'])
+    entry.title = nx.NXfield(value=header['Comment'])
     entry.run = nx.NXfield(value=header['run'])
     entry.attrs['default'] = 'data'
     entry.attrs['version'] = '1.0'
-    entry.title = nx.NXfield(value=header['title'])
+    entry.title = nx.NXfield(value=header['Comment'])
     entry.run = nx.NXfield(value=header['run'])
     entry.definition = nx.NXfield(definition='RX_Xeuss')
     # building instrument
