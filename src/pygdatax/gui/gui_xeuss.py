@@ -54,10 +54,12 @@ class FileSurvey(qt.QWidget):
         self.edfTab.treatButton.clicked.connect(self.on_treatment_clicked)
 
     def on_treatment_clicked(self):
+        qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
         model = self.nxsTab.treeWidget.treeview.findHdf5TreeModel()
         model.clear()
         self.edfTab.treat()
         self.nxsTab.tableWidget.refresh()
+        qt.QApplication.restoreOverrideCursor()
 
     def set_directory(self):
         text = self.directoryLineEdit.text()
@@ -187,6 +189,7 @@ class XeussMainWindow(qt.QMainWindow):
         self.thread.start()
 
     def run_function(self, cmdList):
+        qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
         if type(cmdList) is not list:
             cmdList = [cmdList]
         selectedFiles = self.fileSurvey.nxsTab.tableWidget.get_selectedFiles()
@@ -204,6 +207,7 @@ class XeussMainWindow(qt.QMainWindow):
             # model.insertFile(file)
         self.fileSurvey.nxsTab.treeWidget.operationPerformed.emit()
         self.fileSurvey.nxsTab.tableWidget.on_selectionChanged()
+        qt.QApplication.restoreOverrideCursor()
 
     def displayEdf(self, file):
         """
