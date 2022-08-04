@@ -1065,7 +1065,7 @@ class NexusTreatmentWidget(qt.QWidget):
 class CommandTreatmentWidget(qt.QWidget):
     runClicked = qt.pyqtSignal(list)
 
-    def __init__(self, parent, module=None):
+    def __init__(self, parent, module=None, decorator='@nxlib.treatment_function'):
         super(CommandTreatmentWidget, self).__init__()
         self.run_btn = qt.QPushButton('run')
         self.runAll_btn = qt.QPushButton('run all')
@@ -1080,7 +1080,7 @@ class CommandTreatmentWidget(qt.QWidget):
         self.tabWidget.setMaximumHeight(500)
         self.tabWidget.tabCloseRequested.connect(self.closeTabs)
         if module is not None:
-            self.commandList = moduledescription.get_commandList(module)
+            self.commandList = moduledescription.get_commandList(module, decorator=decorator)
         else:
             self.commandList = []
         self.commandWidgetList = []
@@ -1460,7 +1460,7 @@ class FunctionListWidget(qt.QWidget):
     runFunction = qt.pyqtSignal(str)
     stackFunction = qt.pyqtSignal(str)
 
-    def __init__(self, parent=None, module=None):
+    def __init__(self, parent=None, module=None, decorator='@nxlib.treatment_function'):
         super(FunctionListWidget, self).__init__(parent=parent)
         self.runButton = qt.QPushButton('run', parent=self)
         self.stackButton = qt.QPushButton('stack', parent=self)
@@ -1471,7 +1471,7 @@ class FunctionListWidget(qt.QWidget):
 
         if module is not None:
             self.module = module
-            self.comboBox.addItems(moduledescription.get_functionList(module))
+            self.comboBox.addItems(moduledescription.get_functionList(module, decorator=decorator))
         self.function_description = None
         self.tabWidget = qt.QTabWidget()
         # display function parameters
@@ -1506,8 +1506,11 @@ class FunctionListWidget(qt.QWidget):
         self.comboBox.currentIndexChanged.connect(self.currentFunctionChanged)
         self.runButton.clicked.connect(self.get_commandLine)
         self.stackButton.clicked.connect(self.stack_command)
+        self.comboBox.setCurrentIndex(1)
 
     def get_commandLine(self):
+        if self.function_description is None:
+            return
         nRow = self.formLayout.rowCount()
         kwarg = {}
         for i in range(nRow):
