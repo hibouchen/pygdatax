@@ -532,7 +532,7 @@ class XeussRxMainWindow(qt.QMainWindow):
 
 
 class NexusRxTreeWidget(qt.QWidget):
-
+    selectedNodeChanged = qt.pyqtSignal(list)
     def __init__(self):
         super(NexusRxTreeWidget, self).__init__()
         self.__treeview = Hdf5TreeView(self)
@@ -554,6 +554,8 @@ class NexusRxTreeWidget(qt.QWidget):
         layout = qt.QVBoxLayout()
         layout.addWidget(self._treeWindow)
         self.setLayout(layout)
+        # connect signals
+        self.__treeview.selectionModel().selectionChanged.connect(self.on_tree_selection)
 
     def _createTreeWindow(self, treeView):
         toolbar = qt.QToolBar(self)
@@ -892,9 +894,9 @@ class NexusRxTreeWidget(qt.QWidget):
             if name == "":
                 name = "the root"
 
-            action = qt.QAction("Show %s" % name, event.source())
+            # action = qt.QAction("Show %s" % name, event.source())
             # action.triggered.connect(lambda: self.displayData(h5))
-            menu.addAction(action)
+            # menu.addAction(action)
             #
             # if silx.io.is_dataset(h5):
             #     action = qt.QAction("Use as a new custom signal", event.source())
@@ -913,6 +915,17 @@ class NexusRxTreeWidget(qt.QWidget):
                 action = qt.QAction("Synchronize %s" % obj.local_filename, event.source())
                 action.triggered.connect(lambda: self.__synchronizeH5pyObject(h5))
                 menu.addAction(action)
+
+    def on_tree_selection(self):
+        """Emit the NexusRXTreeWidget.selectedNodeChangeSignal which is a list of
+         h5py objects like :class:`h5py.File`, :class:`h5py.Group`, :class:`h5py.Dataset` or mimicked objects.
+
+        :rtype: None
+        """
+        selected = list(self.__treeview.selectedH5Nodes())
+        self.selectedNodeChanged.emit(selected)
+        print('node changed')
+
 
 def main():
     # unlock hdf5 files for file access during plotting
