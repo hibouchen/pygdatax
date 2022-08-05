@@ -1,4 +1,4 @@
-from silx.gui import qt, hdf5
+from silx.gui import qt, hdf5, colors
 from silx.math.fit import fittheories
 from silx.math.fit import FitManager, FitTheory
 from silx.gui.plot.items.roi import RectangleROI, CrossROI
@@ -6,13 +6,18 @@ from silx.gui.widgets.FrameBrowser import HorizontalSliderWithBrowser
 from silx.gui.hdf5 import Hdf5TreeView, Hdf5TreeModel, NexusSortFilterProxyModel
 from silx.gui import icons
 import silx.io
+from silx.io.utils import is_group, is_dataset, is_file
+from silx.io.nxdata import is_NXroot_with_default_NXdata, get_default
+
+from pygdatax.gui.customsilx import Hdf5TreeModelRw, Hdf5TreeViewRw
+
 from pygdatax.icons import getQIcon
 import os
 from pathlib import Path
 import fabio
 from pygdatax import nxlib, gui
 from pygdatax.instruments import xeussrx
-from numpy import tan, deg2rad
+import numpy as np
 
 
 def fit_distance_and_offset(x, distance, offset):
@@ -27,7 +32,7 @@ def fit_distance_and_offset(x, distance, offset):
 
     """
     # 0.172 is the pixel size in mm
-    return tan(2*deg2rad(x-offset))*distance / 0.172
+    return np.tan(2*np.deg2rad(x-offset))*distance / 0.172
 
 FITMANAGER = FitManager()
 FITMANAGER.loadtheories(fittheories)
@@ -181,8 +186,8 @@ class EdfRxFileTable(qt.QTableWidget):
 
 class EdfRxTreatmentWidget(qt.QWidget):
     fileSelectedChanged = qt.pyqtSignal(str, list)
-    treatementClicked = qt.pyqtSignal()
-    treatementPerformed = qt.pyqtSignal()
+    treatementClicked = qt.pyqtSignal(str)
+    treatementPerformed = qt.pyqtSignal(str)
     roiChanged = qt.pyqtSignal(list)
 
     def __init__(self, parent=None):
@@ -263,7 +268,7 @@ class EdfRxTreatmentWidget(qt.QWidget):
                 x2 = params['x0'] + params['roi_width'] / 2
                 y1 = params['y0'] - params['roi_height'] / 2
                 y2 = params['y0'] + params['roi_height'] / 2
-                disp = tan(2 * deg2rad(omega - offset)) * params['distance'] / 0.172
+                disp = np.tan(2 * np.deg2rad(omega - offset)) * params['distance'] / 0.172
                 y1 -= disp
                 y2 -= disp
                 roi = [x1, y1, x2, y2]
@@ -272,13 +277,7 @@ class EdfRxTreatmentWidget(qt.QWidget):
             self.roiChanged.emit(roi)
 
     def treat(self):
-        # msg = qt.QMessageBox()
-        # msg.setIcon(qt.QMessageBox.Information)
-        # msg.setText("treatment running")
-        # msg.setStandardButtons(qt.QMessageBox.NoButton)
-        # msg.setWindowModality(qt.Qt.NonModal)
-        # msg.show()
-        self.treatementClicked.emit()
+        qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
         try:
             x0 = float(self.x0LineEdit.text())
         except ValueError:
@@ -308,6 +307,7 @@ class EdfRxTreatmentWidget(qt.QWidget):
         outputFolder = os.path.abspath(os.path.join(self.table.directory, os.pardir))
         outputFilename = os.path.relpath(self.table.directory, start=outputFolder) + '.nxs'
         outputFullPath = os.path.join(outputFolder, outputFilename)
+        self.treatementClicked.emit(outputFullPath)
         nxlib.build_rxnexus_from_edf(fileList, directBeamFile, outputFullPath,
                                      offset=offset)
         xeussrx.set_center(outputFullPath, x0=x0, y0=y0)
@@ -315,6 +315,8 @@ class EdfRxTreatmentWidget(qt.QWidget):
         xeussrx.set_distance(outputFullPath, distance=distance)
         # offset is already set
         xeussrx.compute_ref(outputFullPath)
+        self.treatementPerformed.emit(outputFullPath)
+        qt.QApplication.restoreOverrideCursor()
 
     def set_directory(self):
         text = self.directoryLineEdit.text()
@@ -357,7 +359,7 @@ class EdfRxTreatmentWidget(qt.QWidget):
                 x2 = params['x0'] + params['roi_width'] / 2
                 y1 = params['y0'] - params['roi_height'] / 2
                 y2 = params['y0'] + params['roi_height'] / 2
-                disp = tan(2*deg2rad(omega-offset))*params['distance'] / 0.172
+                disp = np.tan(2*np.deg2rad(omega-offset))*params['distance'] / 0.172
                 y1 -= disp
                 y2 -= disp
                 roi = [x1, y1, x2, y2]
@@ -394,13 +396,17 @@ class EdfRxTreatmentWidget(qt.QWidget):
 
         return params
 
-
+# TODO: display stack with roi at the good position
 class EdfViewerRX(gui.DataView):
 
     def __init__(self):
         super(EdfViewerRX, self).__init__(fitmanager=None)
 
     def displayEdf(self, file):
+        self.clearCurves()
+        self.setKeepDataAspectRatio(True)
+        self.setXAxisLogarithmic(False)
+        self.setYAxisLogarithmic(False)
         dataObj = fabio.open(file)
         data = dataObj.data
         self.addImage(data)
@@ -418,6 +424,109 @@ class EdfViewerRX(gui.DataView):
         currentRoi.setGeometry(origin=[roi[0], roi[1]], size=[roi[2] - roi[0], roi[3] - roi[1]])
         self.roiManager.addRoi(currentRoi)
         self.roiManager.sigRoiAdded.connect(self.updateAddedRegionOfInterest)
+
+    def displayH5pyObject(self, h5pyObjectList):
+        if type(h5pyObjectList) is not list:
+            h5pyObjectList = list(h5pyObjectList)
+        self.clear()
+        self.setKeepDataAspectRatio(False)
+        c = ['blue', 'red', 'green', 'black', 'yellow', 'grey', 'magenta', 'cyan',
+             'darkGreen', 'darkBrown', 'darkCyan', 'darkYellow', 'darkMagenta']
+
+        for i, h5py_object in enumerate(h5pyObjectList):
+            if is_group(h5py_object) or is_file(h5py_object):
+                nxd = get_default(h5py_object)
+                if nxd is None:
+                    return
+                elif not nxd.is_valid:
+                    return
+                print(str(h5py_object))
+                legend = os.path.split(h5py_object.file.filename)[1] + h5py_object.name
+                if nxd.is_curve:
+                    xlabel = nxd.axes_names[0]
+                    ylabel = nxd.signal_name
+                    if 'units' in nxd.axes[0].attrs:
+                        xlabel += ' [' + nxd.axes[0].attrs['units'] + ']'
+                    if 'units' in nxd.signal.attrs:
+                        ylabel += ' [' + nxd.signal.attrs['units'] + ']'
+                    self.addCurve(nxd.axes[0], nxd.signal,
+                                  yerror=nxd.errors,
+                                  legend=legend,
+                                  replace=False,
+                                  color=colors.COLORDICT[c[i]],
+                                  xlabel=xlabel,
+                                  ylabel=ylabel,
+                                  resetzoom=True)
+                    self.setGraphXLabel(xlabel)
+                    self.setGraphYLabel(ylabel)
+                    self.setKeepDataAspectRatio(False)
+                elif nxd.is_image:
+                    if nxd.axes_names == [None, None]:
+                        origin = (0., 0.)
+                        scale = (1., 1.)
+                        xlabel = 'x [pixel]'
+                        ylabel = 'y [pixel]'
+                        self.setKeepDataAspectRatio(True)
+                        self.setXAxisLogarithmic(False)
+                        self.setYAxisLogarithmic(False)
+                    else:
+                        # aspect_button = self.plotWindow.getKeepDataAspectRatioButton()
+                        self.setKeepDataAspectRatio(False)
+                        origin = (nxd.axes[1][0], nxd.axes[0][1])
+                        scale_x = np.abs(nxd.axes[1][0] - nxd.axes[1][-1]) / len(nxd.axes[1])
+                        scale_y = np.abs(nxd.axes[0][0] - nxd.axes[0][-1]) / len(nxd.axes[0])
+                        scale = (scale_x, scale_y)
+                        xlabel = nxd.axes_names[1]
+                        ylabel = nxd.axes_names[0]
+                        if 'units' in nxd.axes[1].attrs:
+                            xlabel += ' [' + nxd.axes[1].attrs['units'] + ']'
+                        if 'units' in nxd.axes[0].attrs:
+                            ylabel += ' [' + nxd.axes[0].attrs['units'] + ']'
+
+                    self.addImage(nxd.signal, replace=True,
+                                             legend=legend, xlabel='x',
+                                             ylabel='y',
+                                             origin=origin,
+                                             scale=scale)
+                    self.setGraphXLabel(xlabel)
+                    self.setGraphYLabel(ylabel)
+                elif nxd.is_scatter:
+                    self.addScatter(nxd.axes[0], nxd.axes[1], nxd.signal, symbol='.', copy=False )
+                else:
+                    return
+            elif is_dataset(h5py_object):
+                legend = os.path.split(h5py_object.file.filename)[1] + h5py_object.name
+                if len(h5py_object.shape) == 2:
+                    origin = (0., 0.)
+                    scale = (1., 1.)
+                    xlabel = 'x [pixel]'
+                    ylabel = 'y [pixel]'
+                    self.setKeepDataAspectRatio(True)
+                    self.addImage(h5py_object, replace=True,
+                                             legend=legend, xlabel='x',
+                                             ylabel='y',
+                                             origin=origin,
+                                             scale=scale)
+                    self.setGraphXLabel(xlabel)
+                    self.setGraphYLabel(ylabel)
+                elif len(h5py_object.shape) == 1:
+                    xlabel = 'index'
+                    ylabel = h5py_object.name
+                    if 'units' in h5py_object.attrs:
+                        ylabel += ' [' + str(h5py_object.attrs['units']) + ']'
+                    x = np.arange(len(h5py_object)) + 1
+                    self.addCurve(x, h5py_object,
+                                             legend=legend,
+                                             replace=False,
+                                             color=colors.COLORDICT[c[i]],
+                                             xlabel=xlabel,
+                                             ylabel=ylabel,
+                                             resetzoom=True)
+                    self.setGraphXLabel(xlabel)
+                    self.setGraphYLabel(ylabel)
+                    self.setKeepDataAspectRatio(False)
+                else:
+                    return
 
 
 # class NexusRXTreeWidget(qt.QWidget):
@@ -500,62 +609,33 @@ class NexusRxViewer(gui.DataView):
         self.addImage(nxstack.nxsignal[:, :, 0])
 
 
-class XeussRxMainWindow(qt.QMainWindow):
-    """
-    This window show an example of use of a Hdf5TreeView.
-
-    The tree is initialized with a list of filenames. A panel allow to play
-    with internal property configuration of the widget, and a text screen
-    allow to display events.
-    """
-
-    def __init__(self):
-        super(XeussRxMainWindow, self).__init__()
-        self.plotWindow = EdfViewerRX()
-        self.edfWidget = EdfRxTreatmentWidget(parent=self)
-        # self.nxsWidget = gui.NexusFileTable(parent=self)
-
-        layout = qt.QHBoxLayout()
-        layout.addWidget(self.edfWidget)
-        layout.addWidget(self.plotWindow)
-        main_panel = qt.QWidget(self)
-        main_panel.setLayout(layout)
-        self.setCentralWidget(main_panel)
-        # self.setLayout(layout)
-        # connect signals
-        self.edfWidget.fileSelectedChanged.connect(self.plot)
-        self.edfWidget.roiChanged.connect(self.plotWindow.displayRoi)
-
-    def plot(self, file, roi):
-        self.plotWindow.displayEdf(file)
-        self.plotWindow.displayRoi(roi)
-
-
 class NexusRxTreeWidget(qt.QWidget):
     selectedNodeChanged = qt.pyqtSignal(list)
+
     def __init__(self):
         super(NexusRxTreeWidget, self).__init__()
-        self.__treeview = Hdf5TreeView(self)
-        treeModel = Hdf5TreeModel(self.__treeview, ownFiles=False)
+        self.treeview = Hdf5TreeViewRw(self)
+        # treeModel = Hdf5TreeModel(self.treeview, ownFiles=False)
+        treeModel = Hdf5TreeModelRw(self.treeview, ownFiles=False)
         # treeModel.sigH5pyObjectLoaded.connect(self.__h5FileLoaded)
         # treeModel.sigH5pyObjectRemoved.connect(self.__h5FileRemoved)
         # treeModel.sigH5pyObjectSynchronized.connect(self.__h5FileSynchonized)
         treeModel.setDatasetDragEnabled(True)
-        self.__treeModelSorted = NexusSortFilterProxyModel(self.__treeview)
+        self.__treeModelSorted = NexusSortFilterProxyModel(self.treeview)
         self.__treeModelSorted.setSourceModel(treeModel)
         self.__treeModelSorted.sort(0, qt.Qt.AscendingOrder)
         self.__treeModelSorted.setSortCaseSensitivity(qt.Qt.CaseInsensitive)
-        self.__treeview.setModel(self.__treeModelSorted)
-        self.__treeview.setSelectionMode(qt.QAbstractItemView.ExtendedSelection)
-        self.__treeview.addContextMenuCallback(self.customContextMenu)
+        self.treeview.setModel(self.__treeModelSorted)
+        self.treeview.setSelectionMode(qt.QAbstractItemView.ExtendedSelection)
+        self.treeview.addContextMenuCallback(self.customContextMenu)
 
-        self._treeWindow = self._createTreeWindow(self.__treeview)
+        self._treeWindow = self._createTreeWindow(self.treeview)
         # layout
         layout = qt.QVBoxLayout()
         layout.addWidget(self._treeWindow)
         self.setLayout(layout)
         # connect signals
-        self.__treeview.selectionModel().selectionChanged.connect(self.on_tree_selection)
+        self.treeview.selectionModel().selectionChanged.connect(self.on_tree_selection)
 
     def _createTreeWindow(self, treeView):
         toolbar = qt.QToolBar(self)
@@ -566,7 +646,7 @@ class NexusRxTreeWidget(qt.QWidget):
         action.setIcon(icons.getQIcon("view-refresh"))
         action.setText("Refresh")
         action.setToolTip("Refresh all selected items")
-        action.triggered.connect(self.__refreshSelected)
+        action.triggered.connect(self._refreshSelected)
         action.setShortcut(qt.QKeySequence(qt.Qt.Key_F5))
         toolbar.addAction(action)
         treeView.addAction(action)
@@ -576,7 +656,7 @@ class NexusRxTreeWidget(qt.QWidget):
         action = qt.QAction(toolbar)
         action.setShortcut(qt.QKeySequence(qt.Qt.ControlModifier + qt.Qt.Key_R))
         treeView.addAction(action)
-        # action.triggered.connect(self.__refreshSelected)
+        # action.triggered.connect(self._refreshSelected())
 
         action = qt.QAction(toolbar)
         # action.setIcon(icons.getQIcon("view-refresh"))
@@ -619,6 +699,26 @@ class NexusRxTreeWidget(qt.QWidget):
         treeView.addAction(action)
         self._sortContentAction = action
 
+        action = qt.QAction("&Load Nexus files", toolbar)
+        action.setIcon(icons.getQIcon("document-open"))
+        action.setToolTip("Load nexus files")
+        action.setCheckable(False)
+        # action.setChecked(True)
+        action.triggered.connect(self.openNexusFiles)
+        toolbar.addAction(action)
+        treeView.addAction(action)
+        self._openNexusFileAction = action
+
+        action = qt.QAction("&Close Selected files", toolbar)
+        action.setIcon(icons.getQIcon("close"))
+        action.setToolTip("Close selected files")
+        action.setCheckable(False)
+        # action.setChecked(True)
+        action.triggered.connect(self.__removeSelected)
+        toolbar.addAction(action)
+        treeView.addAction(action)
+        self._closeSelected = action
+
         widget = qt.QWidget(self)
         layout = qt.QVBoxLayout(widget)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -627,15 +727,15 @@ class NexusRxTreeWidget(qt.QWidget):
         layout.addWidget(treeView)
         return widget
 
-    def __refreshSelected(self):
+    def _refreshSelected(self):
         """Refresh all selected items
         """
         qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
 
-        selection = self.__treeview.selectionModel()
+        selection = self.treeview.selectionModel()
         indexes = selection.selectedIndexes()
         selectedItems = []
-        model = self.__treeview.model()
+        model = self.treeview.model()
         h5files = set([])
         while len(indexes) > 0:
             index = indexes.pop(0)
@@ -655,11 +755,11 @@ class NexusRxTreeWidget(qt.QWidget):
             qt.QApplication.restoreOverrideCursor()
             return
 
-        model = self.__treeview.findHdf5TreeModel()
+        model = self.treeview.findHdf5TreeModel()
         for h5 in h5files:
-            self.__synchronizeH5pyObject(h5)
+            self._synchronizeH5pyObject(h5)
 
-        model = self.__treeview.model()
+        model = self.treeview.model()
         itemSelection = qt.QItemSelection()
         for rootRow, relativePath in selectedItems:
             rootIndex = model.index(rootRow, 0, qt.QModelIndex())
@@ -676,10 +776,10 @@ class NexusRxTreeWidget(qt.QWidget):
         """Close selected items"""
         qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
 
-        selection = self.__treeview.selectionModel()
+        selection = self.treeview.selectionModel()
         indexes = selection.selectedIndexes()
         selectedItems = []
-        model = self.__treeview.model()
+        model = self.treeview.model()
         h5files = set([])
         while len(indexes) > 0:
             index = indexes.pop(0)
@@ -696,15 +796,15 @@ class NexusRxTreeWidget(qt.QWidget):
             h5files.add(h5.file)
 
         if len(h5files) != 0:
-            model = self.__treeview.findHdf5TreeModel()
+            model = self.treeview.findHdf5TreeModel()
             for h5 in h5files:
                 row = model.h5pyObjectRow(h5)
                 model.removeH5pyObject(h5)
 
         qt.QApplication.restoreOverrideCursor()
 
-    def __synchronizeH5pyObject(self, h5):
-        model = self.__treeview.findHdf5TreeModel()
+    def _synchronizeH5pyObject(self, h5):
+        model = self.treeview.findHdf5TreeModel()
         # This is buggy right now while h5py do not allow to close a file
         # while references are still used.
         # FIXME: The architecture have to be reworked to support this feature.
@@ -712,12 +812,12 @@ class NexusRxTreeWidget(qt.QWidget):
 
         filename = h5.filename
         row = model.h5pyObjectRow(h5)
-        index = self.__treeview.model().index(row, 0, qt.QModelIndex())
-        paths = self.__getPathFromExpandedNodes(self.__treeview, index)
+        index = self.treeview.model().index(row, 0, qt.QModelIndex())
+        paths = self._getPathFromExpandedNodes(self.treeview, index)
         model.removeH5pyObject(h5)
         model.insertFile(filename, row)
-        index = self.__treeview.model().index(row, 0, qt.QModelIndex())
-        self.__expandNodesFromPaths(self.__treeview, index, paths)
+        index = self.treeview.model().index(row, 0, qt.QModelIndex())
+        self._expandNodesFromPaths(self.treeview, index, paths)
 
     def __getRelativePath(self, model, rootIndex, index):
         """Returns a relative path from an index to his rootIndex.
@@ -737,7 +837,7 @@ class NexusRxTreeWidget(qt.QWidget):
         # index is not a children of rootIndex
         raise ValueError("index is not a children of the rootIndex")
 
-    def __getPathFromExpandedNodes(self, view, rootIndex):
+    def _getPathFromExpandedNodes(self, view, rootIndex):
         """Return relative path from the root index of the extended nodes"""
         model = view.model()
         rootPath = None
@@ -760,7 +860,7 @@ class NexusRxTreeWidget(qt.QWidget):
                 indexes.append(childIndex)
         return paths
 
-    def __expandNodesFromPaths(self, view, rootIndex, paths):
+    def _expandNodesFromPaths(self, view, rootIndex, paths):
         model = view.model()
         for path in paths:
             index = self.__indexFromPath(model, rootIndex, path)
@@ -792,9 +892,9 @@ class NexusRxTreeWidget(qt.QWidget):
         """
         qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
 
-        selection = self.__treeview.selectionModel()
+        selection = self.treeview.selectionModel()
         indexes = selection.selectedIndexes()
-        model = self.__treeview.model()
+        model = self.treeview.model()
         while len(indexes) > 0:
             index = indexes.pop(0)
             if isinstance(index, tuple):
@@ -809,7 +909,7 @@ class NexusRxTreeWidget(qt.QWidget):
                 break
 
             if model.hasChildren(index):
-                self.__treeview.setExpanded(index, True)
+                self.treeview.setExpanded(index, True)
                 for row in range(model.rowCount(index)):
                     childIndex = model.index(row, 0, index)
                     indexes.append((childIndex, depth + 1))
@@ -819,9 +919,9 @@ class NexusRxTreeWidget(qt.QWidget):
         """Collapse all selected items of the tree.
         The depth is fixed to avoid infinite loop with recurssive links.
         """
-        selection = self.__treeview.selectionModel()
+        selection = self.treeview.selectionModel()
         indexes = selection.selectedIndexes()
-        model = self.__treeview.model()
+        model = self.treeview.model()
         while len(indexes) > 0:
             index = indexes.pop(0)
             if isinstance(index, tuple):
@@ -836,7 +936,7 @@ class NexusRxTreeWidget(qt.QWidget):
                 break
 
             if model.hasChildren(index):
-                self.__treeview.setExpanded(index, False)
+                self.treeview.setExpanded(index, False)
                 for row in range(model.rowCount(index)):
                     childIndex = model.index(row, 0, index)
                     indexes.append((childIndex, depth + 1))
@@ -845,7 +945,7 @@ class NexusRxTreeWidget(qt.QWidget):
         """Returns whether the file content is sorted or not.
         :rtype: bool
         """
-        return self.__treeview.model() is self.__treeModelSorted
+        return self.treeview.model() is self.__treeModelSorted
 
     def setContentSorted(self, sort):
         """Set whether file content should be sorted or not.
@@ -857,22 +957,22 @@ class NexusRxTreeWidget(qt.QWidget):
             # save expanded nodes
             pathss = []
             root = qt.QModelIndex()
-            model = self.__treeview.model()
+            model = self.treeview.model()
             for i in range(model.rowCount(root)):
                 index = model.index(i, 0, root)
-                paths = self.__getPathFromExpandedNodes(self.__treeview, index)
+                paths = self._getPathFromExpandedNodes(self.treeview, index)
                 pathss.append(paths)
 
-            self.__treeview.setModel(
+            self.treeview.setModel(
                 self.__treeModelSorted if sort else self.__treeModelSorted.sourceModel())
             self._sortContentAction.setChecked(self.isContentSorted())
 
             # restore expanded nodes
-            model = self.__treeview.model()
+            model = self.treeview.model()
             for i in range(model.rowCount(root)):
                 index = model.index(i, 0, root)
                 paths = pathss.pop(0)
-                self.__expandNodesFromPaths(self.__treeview, index, paths)
+                self._expandNodesFromPaths(self.treeview, index, paths)
 
     def customContextMenu(self, event):
         """Called to populate the context menu
@@ -910,10 +1010,10 @@ class NexusRxTreeWidget(qt.QWidget):
 
             if silx.io.is_file(h5):
                 action = qt.QAction("Close %s" % obj.local_filename, event.source())
-                action.triggered.connect(lambda: self.__treeview.findHdf5TreeModel().removeH5pyObject(h5))
+                action.triggered.connect(lambda: self.treeview.findHdf5TreeModel().removeH5pyObject(h5))
                 menu.addAction(action)
                 action = qt.QAction("Synchronize %s" % obj.local_filename, event.source())
-                action.triggered.connect(lambda: self.__synchronizeH5pyObject(h5))
+                action.triggered.connect(lambda: self._synchronizeH5pyObject(h5))
                 menu.addAction(action)
 
     def on_tree_selection(self):
@@ -922,10 +1022,263 @@ class NexusRxTreeWidget(qt.QWidget):
 
         :rtype: None
         """
-        selected = list(self.__treeview.selectedH5Nodes())
+        selected = list(self.treeview.selectedH5Nodes())
+        for s in selected:
+            print()
         self.selectedNodeChanged.emit(selected)
-        print('node changed')
 
+    def openNexusFiles(self):
+        basedir = os.path.expanduser("~")
+        fname = qt.QFileDialog.getOpenFileNames(None, 'Select Direct Beam', basedir,
+                                               'Nexus files (*.nxs)',
+                                                options=qt.QFileDialog.DontUseNativeDialog)
+        if fname[0]:
+            model = self.treeview.findHdf5TreeModel()
+            for filePath in fname[0]:
+                model.insertFile(filePath)
+
+    def getSelectedFiles(self):
+        """
+        Returns selected filenames list
+        Returns:
+
+        """
+        selection = self.treeview.selectionModel()
+        indexes = selection.selectedIndexes()
+        selectedItems = []
+        model = self.treeview.model()
+        h5files = set([])
+        while len(indexes) > 0:
+            index = indexes.pop(0)
+            if index.column() != 0:
+                continue
+            h5 = model.data(index, role=Hdf5TreeModel.H5PY_OBJECT_ROLE)
+            rootIndex = index
+            # Reach the root of the tree
+            while rootIndex.parent().isValid():
+                rootIndex = rootIndex.parent()
+            rootRow = rootIndex.row()
+            relativePath = self.__getRelativePath(model, rootIndex, index)
+            selectedItems.append((rootRow, relativePath))
+            h5files.add(h5.file)
+            print(h5files)
+        return h5files
+
+
+class XeussRxMainWindow(qt.QMainWindow):
+    """
+    This window show an example of use of a Hdf5TreeView.
+
+    The tree is initialized with a list of filenames. A panel allow to play
+    with internal property configuration of the widget, and a text screen
+    allow to display events.
+    """
+
+    def __init__(self):
+        super(XeussRxMainWindow, self).__init__()
+        self.plotWindow = EdfViewerRX()
+        self.edfWidget = EdfRxTreatmentWidget(parent=self)
+        self.treeWidget = NexusRxTreeWidget()
+        tabWidget = qt.QTabWidget()
+
+        tabWidget.addTab(self.edfWidget, 'raw data')
+        tabWidget.addTab(self.treeWidget, 'nexus data')
+
+        # self.nxsWidget = gui.NexusFileTable(parent=self)
+        spliter = qt.QSplitter(qt.Qt.Horizontal)
+        spliter.addWidget(tabWidget)
+        spliter.addWidget(self.plotWindow)
+        spliter.setStretchFactor(1, 1)
+        main_panel = qt.QWidget(self)
+        layout = qt.QVBoxLayout()
+        layout.addWidget(spliter)
+        layout.setStretchFactor(spliter, 1)
+        main_panel.setLayout(layout)
+        self.setCentralWidget(main_panel)
+        #treatment dock widget
+        self.treatmentDock = qt.QDockWidget('treatment', self)
+        self.treatmentDock.setFeatures(qt.QDockWidget.DockWidgetFloatable |
+                                       qt.QDockWidget.DockWidgetMovable)
+        self.editor = gui.CommandTreatmentWidget(self, module=pygdatax.instruments.xeussrx,
+                                                 decorator='@nxlib.rxtreatment_function')
+
+        # self.setLayout(layout)
+        # connect signals
+        self.edfWidget.fileSelectedChanged.connect(self.plot)
+        self.edfWidget.roiChanged.connect(self.plotWindow.displayRoi)
+        self.treeWidget.selectedNodeChanged.connect(self.displayNxs)
+        self.treatmentDock.setWidget(self.editor)
+        self.treatmentDock.setFloating(False)
+        # replace the addTabbedwidget metho of the plot window
+        self.plotWindow._dockWidgets.append(self.treatmentDock)
+        self.plotWindow.addDockWidget(qt.Qt.RightDockWidgetArea, self.treatmentDock)
+
+        self.functionListWidget = gui.FunctionListWidget(parent=self, module=pygdatax.instruments.xeussrx,
+                                                         decorator='@nxlib.rxtreatment_function')
+        self.functionListDock = qt.QDockWidget('functions', self)
+        self.functionListDock.setFeatures(qt.QDockWidget.DockWidgetFloatable |
+                                          qt.QDockWidget.DockWidgetMovable)
+        self.functionListDock.setFloating(False)
+        self.functionListDock.setWidget(self.functionListWidget)
+        self.plotWindow._dockWidgets.append(self.functionListDock)
+        self.plotWindow.tabifyDockWidget(self.treatmentDock, self.functionListDock)
+        self.functionListDock.show()
+
+        # signal
+        self.functionListWidget.runFunction.connect(self.runFunction)
+        self.edfWidget.treatementClicked.connect(self.onRawTreatment)
+        self.edfWidget.treatementPerformed.connect(self.onRawTreatmentDone)
+        treeModel = self.treeWidget.treeview.findHdf5TreeModel()
+        treeModel.sigH5pyObjectRemoved.connect(self.__h5FileRemoved)
+        treeModel.sigH5pyObjectSynchronized.connect(self.__h5FileSynchonized)
+
+    def onRawTreatment(self, nxsfilepath):
+        model = self.treeWidget.treeview.model()
+        model.clear()
+
+    def onRawTreatmentDone(self, nxsfilepath):
+        model = self.treeWidget.treeview.findHdf5TreeModel()
+        model.insertFile(nxsfilepath)
+
+    def plot(self, file, roi):
+        self.plotWindow.displayEdf(file)
+        self.plotWindow.displayRoi(roi)
+
+    def displayNxs(self, nodes):
+        # self.plotWindow.clear()
+        # self.plotWindow.setKeepDataAspectRatio(False)
+        # c = ['blue', 'red', 'green', 'black', 'yellow', 'grey', 'magenta', 'cyan',
+        #      'darkGreen', 'darkBrown', 'darkCyan', 'darkYellow', 'darkMagenta']
+        h5ObjectList = []
+        for s in nodes:
+            h5ObjectList.append(s.h5py_object)
+        self.plotWindow.displayH5pyObject(h5ObjectList)
+        #
+        # for i, s in enumerate(nodes):
+        #     if is_group(s.h5py_object) or is_file(s.h5py_object):
+        #         nxd = get_default(s.h5py_object)
+        #         if nxd is None:
+        #             return
+        #         elif not nxd.is_valid:
+        #             return
+        #         print(str(s.h5py_object))
+        #         legend = os.path.split(s.h5py_object.file.filename)[1] + s.h5py_object.name
+        #         if nxd.is_curve:
+        #             xlabel = nxd.axes_names[0]
+        #             ylabel = nxd.signal_name
+        #             if 'units' in nxd.axes[0].attrs:
+        #                 xlabel += ' [' + nxd.axes[0].attrs['units'] + ']'
+        #             if 'units' in nxd.signal.attrs:
+        #                 ylabel += ' [' + nxd.signal.attrs['units'] + ']'
+        #             self.plotWindow.addCurve(nxd.axes[0], nxd.signal,
+        #                                      yerror=nxd.errors,
+        #                                      legend=legend,
+        #                                      replace=False,
+        #                                      color=colors.COLORDICT[c[i]],
+        #                                      xlabel=xlabel,
+        #                                      ylabel=ylabel,
+        #                                      resetzoom=True)
+        #             self.plotWindow.setGraphXLabel(xlabel)
+        #             self.plotWindow.setGraphYLabel(ylabel)
+        #             self.plotWindow.setKeepDataAspectRatio(False)
+        #         elif nxd.is_image:
+        #             if nxd.axes_names == [None, None]:
+        #                 origin = (0., 0.)
+        #                 scale = (1., 1.)
+        #                 xlabel = 'x [pixel]'
+        #                 ylabel = 'y [pixel]'
+        #                 self.plotWindow.setKeepDataAspectRatio(True)
+        #                 self.plotWindow.setXAxisLogarithmic(False)
+        #                 self.plotWindow.setYAxisLogarithmic(False)
+        #             else:
+        #                 # aspect_button = self.plotWindow.getKeepDataAspectRatioButton()
+        #                 self.plotWindow.setKeepDataAspectRatio(False)
+        #                 origin = (nxd.axes[1][0], nxd.axes[0][1])
+        #                 scale_x = np.abs(nxd.axes[1][0] - nxd.axes[1][-1]) / len(nxd.axes[1])
+        #                 scale_y = np.abs(nxd.axes[0][0] - nxd.axes[0][-1]) / len(nxd.axes[0])
+        #                 scale = (scale_x, scale_y)
+        #                 xlabel = nxd.axes_names[1]
+        #                 ylabel = nxd.axes_names[0]
+        #                 if 'units' in nxd.axes[1].attrs:
+        #                     xlabel += ' [' + nxd.axes[1].attrs['units'] + ']'
+        #                 if 'units' in nxd.axes[0].attrs:
+        #                     ylabel += ' [' + nxd.axes[0].attrs['units'] + ']'
+        #
+        #             self.plotWindow.addImage(nxd.signal, replace=True,
+        #                                      legend=legend, xlabel='x',
+        #                                      ylabel='y',
+        #                                      origin=origin,
+        #                                      scale=scale)
+        #             self.plotWindow.setGraphXLabel(xlabel)
+        #             self.plotWindow.setGraphYLabel(ylabel)
+        #         else:
+        #             return
+        #     elif is_dataset(s.h5py_object):
+        #         legend = os.path.split(s.h5py_object.file.filename)[1] + s.h5py_object.name
+        #         if len(s.h5py_object.shape) == 2:
+        #             origin = (0., 0.)
+        #             scale = (1., 1.)
+        #             xlabel = 'x [pixel]'
+        #             ylabel = 'y [pixel]'
+        #             self.plotWindow.setKeepDataAspectRatio(True)
+        #             self.plotWindow.addImage(s.h5py_object, replace=True,
+        #                                      legend=legend, xlabel='x',
+        #                                      ylabel='y',
+        #                                      origin=origin,
+        #                                      scale=scale)
+        #             self.plotWindow.setGraphXLabel(xlabel)
+        #             self.plotWindow.setGraphYLabel(ylabel)
+        #         elif len(s.h5py_object.shape) == 1:
+        #             xlabel = 'index'
+        #             ylabel = s.h5py_object.name
+        #             if 'units' in s.h5py_object.attrs:
+        #                 ylabel += ' [' + str(s.h5py_object.attrs['units']) + ']'
+        #             x = np.arange(len(s.h5py_object)) + 1
+        #             self.plotWindow.addCurve(x, s.h5py_object,
+        #                                      legend=legend,
+        #                                      replace=False,
+        #                                      color=colors.COLORDICT[c[i]],
+        #                                      xlabel=xlabel,
+        #                                      ylabel=ylabel,
+        #                                      resetzoom=True)
+        #             self.plotWindow.setGraphXLabel(xlabel)
+        #             self.plotWindow.setGraphYLabel(ylabel)
+        #             self.plotWindow.setKeepDataAspectRatio(False)
+        #         else:
+        #             return
+
+    def runFunction(self, cmdList):
+        qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
+        if type(cmdList) is not list:
+            cmdList = [cmdList]
+        # TODO: keep same selection after function ran
+        selectedH5Files = self.treeWidget.getSelectedFiles()
+        model = self.treeWidget.treeview.findHdf5TreeModel()
+        for h5file in selectedH5Files:
+            for script in cmdList:
+                row = model.h5pyObjectRow(h5file)
+                index = model.index(row, 0, qt.QModelIndex())
+                paths = self.treeWidget._getPathFromExpandedNodes(self.treeWidget.treeview, index)
+                filename = h5file.filename
+                # model.removeH5pyObject(h5file)
+                # h5file.close()
+                for line in script.splitlines():
+                    cmd = 'xeussrx.' + line.replace('root', '\'' + filename.replace('\\', '/') + '\'')
+                    # try:
+                    print(cmd)
+                    eval(cmd)
+                        # self.treeWidget._synchronizeH5pyObject(h5file)
+
+                    # except:
+                    #     print('command : ' + cmd + 'not performed on:' + filename)
+        self.treeWidget._refreshSelected()
+        qt.QApplication.restoreOverrideCursor()
+
+    def __h5FileRemoved(self, removedH5):
+        removedH5.close()
+
+    def __h5FileSynchonized(self, removedH5, loadedH5):
+        removedH5.close()
 
 def main():
     # unlock hdf5 files for file access during plotting
@@ -946,6 +1299,9 @@ if __name__ == '__main__':
     import sys
     import pygdatax.gui
     from silx.math.fit import FitManager
+
+    os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
+    # warnings.filterwarnings("ignore", category=mplDeprecation)
     from silx.gui.fit import FitWidget
     import nexusformat.nexus as nx
     from silx.math.fit import FitManager, FitTheory, fittheories
@@ -959,9 +1315,10 @@ if __name__ == '__main__':
     # w.directoryLineEdit.setText('/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH1_10_1000_pos1')
     # w = XeussRxMainWindow()
     # w.edfWidget.directoryLineEdit.setText('/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH1_10_1000_pos1')
-    w = NexusRxTreeWidget()
+    # w = NexusRxTreeWidget()
+    w = XeussRxMainWindow()
     #
-    # model = w._treeview.findHdf5TreeModel()
+    # model = w._treeview.model()
     # model.insertFile('/home/achennev/Bureau/PIL pour tiago/2020-10-22-TOC/2020-10-22-TOC_0_52473.nxs')
     # w = NexusRxViewer()
     w.show()

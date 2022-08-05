@@ -234,68 +234,30 @@ def off_specular_map(root: nx.NXroot) -> None:
     """
     nPoints = len(root.raw_data.sample.om.nxdata)
     imageShape = root.raw_data.direct_beam.data.data.nxdata.shape
-    offMap = np.empty((imageShape[0], nPoints))
+    # offMap = np.empty((imageShape[0], nPoints))
     # stack = root.raw_data.image_stack.data.nxdata
     x0 = root.raw_data.direct_beam.x0.nxdata
     y0 = root.raw_data.direct_beam.y0.nxdata
     roi_width = root.raw_data.direct_beam.roi_width.nxdata
     distance = root.raw_data.instrument.detector.distance.nxdata
-    alphai = root.raw_data.sample.om.nxdata - root.raw_data.sample.offset.nxdata
-    alphaf = np.arctan((y0-np.arange(imageShape[0]))*0.172/distance)/2*180/np.pi
-    roi = [x0-roi_width/2, 0, x0+roi_width/2, imageShape[0]]
-    for i in range(nPoints):
-        d = root.raw_data.image_stack.data[i, :, :]
-        cropM = flib.crop_image(d.nxdata, roi)
-        offMap[:, i] = np.sum(cropM, axis=1) / root.raw_data.sample.count_time.nxdata[i]
-    # q = np.sin(np.deg2rad(alphai+alphaf))*4*np.pi/1.542
-    offData = nx.NXdata()
-    offData.nxsignal = nx.NXfield(offMap, name='data')
-    offData.nxaxes = [nx.NXfield(alphaf, name='alpha_f', attrs={'units': 'deg'}),
-                      nx.NXfield(alphai, name='alpha_i', attrs={'units': 'deg'})
-                      ]
-    offData.attrs['interpretation'] = "image"
+    omGrid, yGrid = np.meshgrid(root.raw_data.sample.om.nxdata, np.arange(imageShape[0]))
 
-    entry = nx.NXentry()
-    entry.attrs['default'] = 'data'
-    entry.data = offData
-    if 'off_specular' in root.keys():
-        del root['off_specular']
-    root.off_specular = entry
-
-
-@nxlib.rxtreatment_function
-def off_specular_map_bis(root: nx.NXroot) -> None:
-    """
-    compute the off specular data
-    Args:
-        root:
-
-    Returns:
-
-    """
-    nPoints = len(root.raw_data.sample.om.nxdata)
-    imageShape = root.raw_data.direct_beam.data.data.nxdata.shape
-    offMap = np.empty((imageShape[0], nPoints))
-    # stack = root.raw_data.image_stack.data.nxdata
-    x0 = root.raw_data.direct_beam.x0.nxdata
-    y0 = root.raw_data.direct_beam.y0.nxdata
-    roi_width = root.raw_data.direct_beam.roi_width.nxdata
-    distance = root.raw_data.instrument.detector.distance.nxdata
-    alphai = root.raw_data.sample.om.nxdata - root.raw_data.sample.offset.nxdata
-    alphaf = np.zeros(nPoints+imageShape[0])
-    alphaf = np.arctan((y0 - np.arange(imageShape[0])) * 0.172 / distance) / 2 * 180 / np.pi
+    alphaiGrid = omGrid - root.raw_data.sample.offset.nxdata
+    alphafGrid = np.arctan((y0 - yGrid) * 0.172 / distance) * 180 / np.pi-2*alphaiGrid
     roi = [x0 - roi_width / 2, 0, x0 + roi_width / 2, imageShape[0]]
+    offMap = np.empty_like(alphaiGrid)
     for i in range(nPoints):
         d = root.raw_data.image_stack.data[i, :, :]
         cropM = flib.crop_image(d.nxdata, roi)
         offMap[:, i] = np.sum(cropM, axis=1) / root.raw_data.sample.count_time.nxdata[i]
     # q = np.sin(np.deg2rad(alphai+alphaf))*4*np.pi/1.542
+
     offData = nx.NXdata()
-    offData.nxsignal = nx.NXfield(offMap, name='data')
-    offData.nxaxes = [nx.NXfield(alphaf, name='alpha_f', attrs={'units': 'deg'}),
-                      nx.NXfield(alphai, name='alpha_i', attrs={'units': 'deg'})
+    offData.nxsignal = nx.NXfield(offMap.flatten(), name='data')
+    offData.nxaxes = [nx.NXfield(alphafGrid.flatten(), name='alpha_f_minus_alpha_i', attrs={'units': 'deg'}),
+                      nx.NXfield(alphaiGrid.flatten(), name='alpha_i', attrs={'units': 'deg'})
                       ]
-    offData.attrs['interpretation'] = "image"
+    # offData.attrs['interpretation'] = "image"
 
     entry = nx.NXentry()
     entry.attrs['default'] = 'data'
@@ -306,36 +268,44 @@ def off_specular_map_bis(root: nx.NXroot) -> None:
 
 
 @nxlib.rxtreatment_function
-def remap_offspecular(root: nx.NXroot, qx_bins: int = 500, qz_bins: int = 500) -> None:
+def bin_angular_offspecular(root: nx.NXroot, x_bins: int = 500, y_bins: int = 500) -> None:
     """
-    remap the angular off specualr map to qx, qz off specular map and store it with the off_specular entry
+    bin the angular off specualr map to a (x_bins, y_bins) 2D array for easier represention and store it with the off_specular/data_binned entry
     Args:
         root: NXroot
         qx_bins: number of bins for qx
         qz_bins: number of bins for qz
     """
     if 'off_specular' not in root.keys():
-        off_specular_map(root.file_name)
-    wavelength = root.raw_data.instrument.source.incident_wavelength.nxdata
+        return
+
     data = root.off_specular.data.data.nxdata
-    alphai = np.deg2rad(root.off_specular.data.alpha_i.nxdata)
-    alphaf = np.deg2rad(root.off_specular.data.alpha_f.nxdata)
-    alphaiGrid, alphafGrid = np.meshgrid(alphai, alphaf)
-    qz = 2*np.pi / wavelength * (np.sin(alphaiGrid) + np.sin(alphafGrid))
-    qx = 2*np.pi / wavelength * (np.cos(alphafGrid) - np.cos(alphaiGrid))
-    count, b, c = np.histogram2d(qx.flatten(), qz.flatten(), (qx_bins, qz_bins))
+    alphai = root.off_specular.data.alpha_i.nxdata
+    alphaf_alphai = root.off_specular.data.alpha_f_minus_alpha_i.nxdata
+    alphi_edges = np.histogram_bin_edges(alphai, bins=y_bins)
+    alphf_edges = np.histogram_bin_edges(alphaf_alphai, bins=x_bins)
+
+    count, b, c = np.histogram2d(alphai, alphaf_alphai, (alphi_edges, alphf_edges))
     count1 = np.maximum(1, count)
-    bins_qx = (b[1:] + b[:-1]) / 2.0
-    bins_qz = (c[1:] + c[:-1]) / 2.0
-    sum_, b, c = np.histogram2d(qx.flatten(), qz.flatten(), (qx_bins, qz_bins),
-                                weights=data.flatten())
+    bins_azim = b[1:]
+    x = (b[1:] + b[:-1]) / 2.0
+    # bins_deg = c[1:]
+    y = (c[1:] + c[:-1]) / 2.0
+    sum_, b, c = np.histogram2d(alphai, alphaf_alphai, (alphi_edges, alphf_edges),
+                                weights=data)
     i = sum_ / count1
     i[count == 0] = -1
-    if 'data_Q' in root.off_specular:
-        del root['off_specular/data_Q']
-    root.off_specular.data_Q = nx.NXdata(signal=i, name='data',
-                                         axes=(nx.NXfield(bins_qx, name='Qx'),
-                                               nx.NXfield(bins_qz, name='Qz')))
+    i_masked = np.ma.masked_less(i, 0, copy=True)
+    i = sum_ / count1
+    i[count == 0] = -1
+    if 'data_binned' in root.off_specular:
+        del root['off_specular/data_binned']
+    root.off_specular.data_binned = nx.NXdata(signal=i, name='data',
+                                              axes=(nx.NXfield(x, name='alpha_i'),
+                                                    nx.NXfield(y, name='alpha_f_minus_alpha_i'))
+                                              )
+@@nxlib.rxtreatment_function
+def qmap_offspcecular(root: object) -> None:
 
 
 @nxlib.rxtreatment_function
