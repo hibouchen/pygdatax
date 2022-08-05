@@ -312,6 +312,7 @@ def build_rxnexus_from_edf(fileList, directBeamFile, outputFile,
     db_entry.y0 = nx.NXfield(float(header['Center_2']), attrs={'units': 'pixel'})
     db_entry.roi_width = nx.NXfield(20, attrs={'units': 'pixel'})
     db_entry.roi_height = nx.NXfield(10, attrs={'units': 'pixel'})
+    db_entry.attrs['default'] = 'data'
     entry.direct_beam = db_entry
 
 
@@ -585,7 +586,7 @@ def get_processed_entry_key(root, function):
     return out_key
 
 
-def loadfile(file, mode='rw'):
+def loadfile(file, mode='r+'):
     name, extension = os.path.splitext(file)
     if extension == '.edf':
         build_nexus_from_edf(file)
