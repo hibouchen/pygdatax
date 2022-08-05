@@ -94,7 +94,7 @@ def set_distance(root, distance=None):
 
 
 @nxlib.rxtreatment_function
-def compute_ref(root):
+def compute_ref(root: nx.NXroot) -> None:
     omega = root.raw_data.sample.om.nxdata
     count_time = root.raw_data.sample.count_time.nxdata
     theta = omega-root.raw_data.sample.offset.nxdata
@@ -142,9 +142,8 @@ def compute_ref(root):
             specPosX[i], specPosY[i] = flib.getSpecularPostion(d, x0, y0, roi_width, roi_height, theta[i],
                                                                distance, pixelSize=0.172, extraHeight=60, extraWidth=60)
 
-    ref = nx.NXentry()
     # specular data
-    ref.data = nx.NXdata()
+    data = nx.NXdata()
     r = count / sumEB / root.raw_data.sample.count_time.nxdata
     # removing nan
     # index = ~np.isnan(count)
@@ -154,10 +153,9 @@ def compute_ref(root):
     # specPosY = specPosY[index]
     # count = count[index]
     # omega = omega[index]
-    ref.data.nxsignal = nx.NXfield(r, name='R')
-    ref.data.nxerrors = r / np.sqrt(count)
-    ref.data.nxaxes = [nx.NXfield(q, name='Q', attrs={'units': r'$\AA^{-1}$'})]
-    ref.attrs['default'] = 'data'
+    data.nxsignal = nx.NXfield(r, name='R')
+    data.nxerrors = r / np.sqrt(count)
+    data.nxaxes = [nx.NXfield(q, name='Q', attrs={'units': r'$\AA^{-1}$'})]
     # specular postion
     # remove nan
     index = ~np.isnan(r / np.sqrt(count))
@@ -167,17 +165,29 @@ def compute_ref(root):
 
     specular_position.nxaxes = [nx.NXfield(omega[index], name='omega', attrs={'units': 'deg'})]
     specular_position.specPosX = nx.NXfield(x0-specPosX[index], name='specPosX')
-    ref.specular_position = specular_position
 
     if 'reflectivity' in root.keys():
-        del root['reflectivity']
-    root.reflectivity = ref
-    root.attrs['default'] = 'reflectivity'
+        if 'specular_position' in root.reflectivity.keys():
+            del root['reflectivity/specular_position']
+            root.reflectivity.specular_position = specular_position
+        if 'data' in root.reflectivity.keys():
+            del root['reflectivity/data']
+            root.reflectivity.data = data
+
+        if 'data_corr' in root.reflectivity.keys():
+            del root['reflectivity/data_corr']
+    else:
+        ref = nx.NXentry()
+        ref.data = data
+        ref.attrs['default'] = 'data'
+        ref.specular_position = specular_position
+        root.reflectivity = ref
+        root.attrs['default'] = 'reflectivity'
     return
 
 
 @nxlib.rxtreatment_function
-def autoset_roi(root):
+def autoset_roi(root: nx.NXroot) -> None:
     m = root.raw_data.direct_beam.data.data.nxdata
     x0 = root.raw_data.direct_beam.x0.nxdata
     y0 = root.raw_data.direct_beam.y0.nxdata
@@ -329,7 +339,7 @@ def remap_offspecular(root: nx.NXroot, qx_bins: int = 500, qz_bins: int = 500) -
 
 
 @nxlib.rxtreatment_function
-def footprint_correction(root, length=None, width=None, beam_profile='uniform'):
+def footprint_correction(root: nx.NXroot, length: float = None, width: float = None, beam_profile: str = 'uniform') -> None:
     if length is None:
         length = root.raw_data.sample.length.nxdata
     else:
@@ -392,7 +402,7 @@ def save_as_txt(root: nx.NXroot) -> None:
 
 
 @nxlib.rxtreatment_function
-def fit_distance_and_offset(root, fit_distance=True, fit_offset=True, om_range=[-np.inf, np.inf]):
+def fit_distance_and_offset(root: nx.NXroot, fit_distance: bool = True, fit_offset: bool = True, om_range: list = [-20, 20]) -> None:
     if 'reflectivity' not in root:
         return
 
@@ -415,6 +425,9 @@ def fit_distance_and_offset(root, fit_distance=True, fit_offset=True, om_range=[
     # res.plot()
     root.raw_data.instrument.detector.distance = res.params['distance'].value
     root.raw_data.sample.offset = res.params['offset']
+    fitData = nx.NXdata(nx.NXfield(res.best_fit, name='specPosY', attrs={'units': 'deg'}),
+                        nx.NXfield(om[index], name='omega',attrs={'units': 'deg'}))
+    root.reflectivity.fit_specular_position = fitData
 
 
 def automatic_treatment(data_folder, distance=1216):
