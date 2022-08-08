@@ -7,7 +7,7 @@ from silx.gui.hdf5 import Hdf5TreeView, Hdf5TreeModel, NexusSortFilterProxyModel
 from silx.gui import icons
 import silx.io
 from silx.io.utils import is_group, is_dataset, is_file
-from silx.io.nxdata import is_NXroot_with_default_NXdata, get_default
+from silx.io.nxdata import is_valid_nxdata, get_default
 
 from pygdatax.gui.customsilx import Hdf5TreeModelRw, Hdf5TreeViewRw
 
@@ -868,6 +868,7 @@ class NexusRxTreeWidget(qt.QWidget):
             for child in range(model.rowCount(index)):
                 childIndex = model.index(child, 0, index)
                 indexes.append(childIndex)
+
         return paths
 
     def _expandNodesFromPaths(self, view, rootIndex, paths):
@@ -1025,6 +1026,10 @@ class NexusRxTreeWidget(qt.QWidget):
                 action = qt.QAction("Synchronize %s" % obj.local_filename, event.source())
                 action.triggered.connect(lambda: self._synchronizeH5pyObject(h5))
                 menu.addAction(action)
+            if is_valid_nxdata(h5):
+                action = qt.QAction("Delete %s" % h5.name, event.source())
+                action.triggered.connect(lambda: self._deleteDataset(obj))
+                menu.addAction(action)
 
     def on_tree_selection(self):
         """Emit the NexusRXTreeWidget.selectedNodeChangeSignal which is a list of
@@ -1073,6 +1078,41 @@ class NexusRxTreeWidget(qt.QWidget):
             h5files.add(h5.file)
             print(h5files)
         return h5files
+
+    def _deleteDataset(self, h5node):
+        model = self.treeview.findHdf5TreeModel()
+        path = h5node.local_name
+        msg = qt.QMessageBox.warning(self, 'Warning', "Are your sure you want to delete this dataset : %s" % path,
+                                     qt.QMessageBox.Yes | qt.QMessageBox.No)
+        if msg == qt.QMessageBox.Yes:
+            del h5node.local_file[path]
+            self._synchronizeH5pyObject(h5node.local_file)
+        else:
+            print('canceled operation')
+        # index = model.indexFromH5Object(h5node)
+        # print(index)
+        # selectedItems = []
+        # model = self.treeview.model()
+        # h5files = set([])
+        # while len(indexes) > 0:
+        #     index = indexes.pop(0)
+        #     if index.column() != 0:
+        #         continue
+        #     h5 = model.data(index, role=Hdf5TreeModel.H5PY_OBJECT_ROLE)
+        #     rootIndex = index
+        #     # Reach the root of the tree
+        #     while rootIndex.parent().isValid():
+        #         rootIndex = rootIndex.parent()
+        #     rootRow = rootIndex.row()
+        #     relativePath = self.__getRelativePath(model, rootIndex, index)
+        #     selectedItems.append((rootRow, relativePath))
+        #     h5files.add(h5.file)
+        #
+        # if len(h5files) != 0:
+        #     model = self.treeview.findHdf5TreeModel()
+        #     for h5 in h5files:
+        #         row = model.h5pyObjectRow(h5)
+        #         model.removeH5pyObject(h5)
 
 
 class XeussRxMainWindow(qt.QMainWindow):
@@ -1196,6 +1236,7 @@ class XeussRxMainWindow(qt.QMainWindow):
     def __h5FileSynchonized(self, removedH5, loadedH5):
         removedH5.close()
 
+
 def main():
     # unlock hdf5 files for file access during plotting
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
@@ -1208,7 +1249,6 @@ def main():
     # remove ending warnings relative to QTimer
     app.deleteLater()
     sys.exit(result)
-
 
 
 if __name__ == '__main__':

@@ -479,6 +479,11 @@ def fit_distance_and_offset(root: nx.NXroot, fit_distance: bool = True, fit_offs
     root.reflectivity.fit_specular_position = fitData
 
 
+@nxlib.rxtreatment_function(output_file=True)
+def concatenate(file1, file2):
+    return
+
+
 def automatic_treatment(data_folder, distance=1216):
     file = nxlib.build_rxnexus_from_directory(data_folder, distance=distance)
     find_center(file)
