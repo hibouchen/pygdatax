@@ -225,7 +225,7 @@ def autoset_roi(root: nx.NXroot) -> None:
 
 
 @nxlib.rxtreatment_function
-def off_specular_map(root: nx.NXroot) -> None:
+def offspecular_angular_map(root: nx.NXroot) -> None:
     """
     compute the off specular data
     Args:
@@ -261,12 +261,17 @@ def off_specular_map(root: nx.NXroot) -> None:
                       ]
     # offData.attrs['interpretation'] = "image"
 
-    entry = nx.NXentry()
-    entry.attrs['default'] = 'data'
-    entry.data = offData
+
     if 'off_specular' in root.keys():
-        del root['off_specular']
-    root.off_specular = entry
+        if 'data' in root.off_specular:
+            del root['off_specular/data']
+        root.off_specular.data = offData
+        root.off_specular.attrs['default'] = 'data'
+    else:
+        entry = nx.NXentry()
+        entry.attrs['default'] = 'data'
+        entry.data = offData
+        root.off_specular = entry
 
 
 @nxlib.rxtreatment_function
@@ -314,7 +319,7 @@ def bin_angular_offspecular(root: nx.NXroot, x_bins: int = 500, y_bins: int = 50
 
 
 @nxlib.rxtreatment_function
-def qmap_offspcecular(root: object) -> None:
+def offspecular_q_map(root: object) -> None:
     ##### old version requireing previious angular off specular  map
     # if 'off_specular' not in root.keys():
     #     print('angular off specular map needs to be calculated first')
@@ -342,7 +347,7 @@ def qmap_offspcecular(root: object) -> None:
     wavelength = root.raw_data.instrument.source.incident_wavelength
     omGrid, yGrid = np.meshgrid(root.raw_data.sample.om.nxdata, np.arange(imageShape[0]))
     alphaiGrid = np.deg2rad(omGrid - root.raw_data.sample.offset.nxdata)
-    alphafGrid = np.deg2rad(np.arctan((y0 - yGrid) * 0.172 / distance) * 180 / np.pi - 2 * alphaiGrid)
+    alphafGrid = np.deg2rad(np.arctan((y0 - yGrid) * 0.172 / distance) * 180 / np.pi) - alphaiGrid
     qxGrid = 2 * np.pi / wavelength * (np.cos(alphafGrid)-np.cos(alphaiGrid))
     qzGrid = 2 * np.pi / wavelength * (np.sin(alphafGrid)+np.sin(alphaiGrid))
     roi = [x0 - roi_width / 2, 0, x0 + roi_width / 2, imageShape[0]]
@@ -358,14 +363,16 @@ def qmap_offspcecular(root: object) -> None:
     offData.nxaxes = [nx.NXfield(qxGrid.flatten(), name='Qx', attrs={'units': r'$\AA^{-1}$'}),
                       nx.NXfield(qzGrid.flatten(), name='Qz', attrs={'units': r'$\AA^{-1}$'})
                       ]
-    # offData.attrs['interpretation'] = "image"
-
-    entry = nx.NXentry()
-    entry.attrs['default'] = 'data_Q'
-    entry.data_Q = offData
     if 'off_specular' in root.keys():
-        del root['off_specular']
-    root.off_specular = entry
+        if 'data_Q' in root['off_specular']:
+            del root['off_specular/data_Q']
+        root.off_specular.data_Q = offData
+        root.off_specular.attrs['default'] = 'data_Q'
+    else:
+        entry = nx.NXentry()
+        entry.attrs['default'] = 'data_Q'
+        entry.data_Q = offData
+        root.off_specular = entry
 
 
 @nxlib.rxtreatment_function

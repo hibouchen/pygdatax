@@ -484,16 +484,26 @@ class EdfViewerRX(gui.DataView):
                             ylabel += ' [' + nxd.axes[0].attrs['units'] + ']'
 
                     self.addImage(nxd.signal, replace=True,
-                                             legend=legend, xlabel='x',
-                                             ylabel='y',
-                                             origin=origin,
-                                             scale=scale)
+                                  legend=legend, xlabel='x',
+                                  ylabel='y',
+                                  origin=origin,
+                                  scale=scale)
                     self.setGraphXLabel(xlabel)
                     self.setGraphYLabel(ylabel)
                 elif nxd.is_scatter:
-                    self.addScatter(nxd.axes[0], nxd.axes[1], nxd.signal, symbol='.', copy=False )
+                    xlabel = nxd.axes_names[0]
+                    ylabel = nxd.axes_names[1]
+                    if 'units' in nxd.axes[0].attrs:
+                        xlabel += ' [' + nxd.axes[0].attrs['units'] + ']'
+                    if 'units' in nxd.signal.attrs:
+                        ylabel += ' [' + nxd.axes[1].attrs['units'] + ']'
+                    self.addScatter(nxd.axes[0], nxd.axes[1], nxd.signal, symbol='.', copy=False)
+                    self.setGraphXLabel(xlabel)
+                    self.setGraphYLabel(ylabel)
+                    self.setKeepDataAspectRatio(False)
                 else:
                     return
+
             elif is_dataset(h5py_object):
                 legend = os.path.split(h5py_object.file.filename)[1] + h5py_object.name
                 if len(h5py_object.shape) == 2:
@@ -503,10 +513,10 @@ class EdfViewerRX(gui.DataView):
                     ylabel = 'y [pixel]'
                     self.setKeepDataAspectRatio(True)
                     self.addImage(h5py_object, replace=True,
-                                             legend=legend, xlabel='x',
-                                             ylabel='y',
-                                             origin=origin,
-                                             scale=scale)
+                                  legend=legend, xlabel='x',
+                                  ylabel='y',
+                                  origin=origin,
+                                  scale=scale)
                     self.setGraphXLabel(xlabel)
                     self.setGraphYLabel(ylabel)
                 elif len(h5py_object.shape) == 1:
@@ -516,12 +526,12 @@ class EdfViewerRX(gui.DataView):
                         ylabel += ' [' + str(h5py_object.attrs['units']) + ']'
                     x = np.arange(len(h5py_object)) + 1
                     self.addCurve(x, h5py_object,
-                                             legend=legend,
-                                             replace=False,
-                                             color=colors.COLORDICT[c[i]],
-                                             xlabel=xlabel,
-                                             ylabel=ylabel,
-                                             resetzoom=True)
+                                  legend=legend,
+                                  replace=False,
+                                  color=colors.COLORDICT[c[i]],
+                                  xlabel=xlabel,
+                                  ylabel=ylabel,
+                                  resetzoom=True)
                     self.setGraphXLabel(xlabel)
                     self.setGraphYLabel(ylabel)
                     self.setKeepDataAspectRatio(False)
@@ -1099,7 +1109,7 @@ class XeussRxMainWindow(qt.QMainWindow):
         self.treatmentDock = qt.QDockWidget('treatment', self)
         self.treatmentDock.setFeatures(qt.QDockWidget.DockWidgetFloatable |
                                        qt.QDockWidget.DockWidgetMovable)
-        self.editor = gui.CommandTreatmentWidget(self, module=pygdatax.instruments.xeussrx,
+        self.editor = gui.CommandTreatmentWidget(self, module=xeussrx,
                                                  decorator='@nxlib.rxtreatment_function')
 
         # self.setLayout(layout)
@@ -1113,7 +1123,7 @@ class XeussRxMainWindow(qt.QMainWindow):
         self.plotWindow._dockWidgets.append(self.treatmentDock)
         self.plotWindow.addDockWidget(qt.Qt.RightDockWidgetArea, self.treatmentDock)
 
-        self.functionListWidget = gui.FunctionListWidget(parent=self, module=pygdatax.instruments.xeussrx,
+        self.functionListWidget = gui.FunctionListWidget(parent=self, module=xeussrx,
                                                          decorator='@nxlib.rxtreatment_function')
         self.functionListDock = qt.QDockWidget('functions', self)
         self.functionListDock.setFeatures(qt.QDockWidget.DockWidgetFloatable |
@@ -1153,105 +1163,11 @@ class XeussRxMainWindow(qt.QMainWindow):
         for s in nodes:
             h5ObjectList.append(s.h5py_object)
         self.plotWindow.displayH5pyObject(h5ObjectList)
-        #
-        # for i, s in enumerate(nodes):
-        #     if is_group(s.h5py_object) or is_file(s.h5py_object):
-        #         nxd = get_default(s.h5py_object)
-        #         if nxd is None:
-        #             return
-        #         elif not nxd.is_valid:
-        #             return
-        #         print(str(s.h5py_object))
-        #         legend = os.path.split(s.h5py_object.file.filename)[1] + s.h5py_object.name
-        #         if nxd.is_curve:
-        #             xlabel = nxd.axes_names[0]
-        #             ylabel = nxd.signal_name
-        #             if 'units' in nxd.axes[0].attrs:
-        #                 xlabel += ' [' + nxd.axes[0].attrs['units'] + ']'
-        #             if 'units' in nxd.signal.attrs:
-        #                 ylabel += ' [' + nxd.signal.attrs['units'] + ']'
-        #             self.plotWindow.addCurve(nxd.axes[0], nxd.signal,
-        #                                      yerror=nxd.errors,
-        #                                      legend=legend,
-        #                                      replace=False,
-        #                                      color=colors.COLORDICT[c[i]],
-        #                                      xlabel=xlabel,
-        #                                      ylabel=ylabel,
-        #                                      resetzoom=True)
-        #             self.plotWindow.setGraphXLabel(xlabel)
-        #             self.plotWindow.setGraphYLabel(ylabel)
-        #             self.plotWindow.setKeepDataAspectRatio(False)
-        #         elif nxd.is_image:
-        #             if nxd.axes_names == [None, None]:
-        #                 origin = (0., 0.)
-        #                 scale = (1., 1.)
-        #                 xlabel = 'x [pixel]'
-        #                 ylabel = 'y [pixel]'
-        #                 self.plotWindow.setKeepDataAspectRatio(True)
-        #                 self.plotWindow.setXAxisLogarithmic(False)
-        #                 self.plotWindow.setYAxisLogarithmic(False)
-        #             else:
-        #                 # aspect_button = self.plotWindow.getKeepDataAspectRatioButton()
-        #                 self.plotWindow.setKeepDataAspectRatio(False)
-        #                 origin = (nxd.axes[1][0], nxd.axes[0][1])
-        #                 scale_x = np.abs(nxd.axes[1][0] - nxd.axes[1][-1]) / len(nxd.axes[1])
-        #                 scale_y = np.abs(nxd.axes[0][0] - nxd.axes[0][-1]) / len(nxd.axes[0])
-        #                 scale = (scale_x, scale_y)
-        #                 xlabel = nxd.axes_names[1]
-        #                 ylabel = nxd.axes_names[0]
-        #                 if 'units' in nxd.axes[1].attrs:
-        #                     xlabel += ' [' + nxd.axes[1].attrs['units'] + ']'
-        #                 if 'units' in nxd.axes[0].attrs:
-        #                     ylabel += ' [' + nxd.axes[0].attrs['units'] + ']'
-        #
-        #             self.plotWindow.addImage(nxd.signal, replace=True,
-        #                                      legend=legend, xlabel='x',
-        #                                      ylabel='y',
-        #                                      origin=origin,
-        #                                      scale=scale)
-        #             self.plotWindow.setGraphXLabel(xlabel)
-        #             self.plotWindow.setGraphYLabel(ylabel)
-        #         else:
-        #             return
-        #     elif is_dataset(s.h5py_object):
-        #         legend = os.path.split(s.h5py_object.file.filename)[1] + s.h5py_object.name
-        #         if len(s.h5py_object.shape) == 2:
-        #             origin = (0., 0.)
-        #             scale = (1., 1.)
-        #             xlabel = 'x [pixel]'
-        #             ylabel = 'y [pixel]'
-        #             self.plotWindow.setKeepDataAspectRatio(True)
-        #             self.plotWindow.addImage(s.h5py_object, replace=True,
-        #                                      legend=legend, xlabel='x',
-        #                                      ylabel='y',
-        #                                      origin=origin,
-        #                                      scale=scale)
-        #             self.plotWindow.setGraphXLabel(xlabel)
-        #             self.plotWindow.setGraphYLabel(ylabel)
-        #         elif len(s.h5py_object.shape) == 1:
-        #             xlabel = 'index'
-        #             ylabel = s.h5py_object.name
-        #             if 'units' in s.h5py_object.attrs:
-        #                 ylabel += ' [' + str(s.h5py_object.attrs['units']) + ']'
-        #             x = np.arange(len(s.h5py_object)) + 1
-        #             self.plotWindow.addCurve(x, s.h5py_object,
-        #                                      legend=legend,
-        #                                      replace=False,
-        #                                      color=colors.COLORDICT[c[i]],
-        #                                      xlabel=xlabel,
-        #                                      ylabel=ylabel,
-        #                                      resetzoom=True)
-        #             self.plotWindow.setGraphXLabel(xlabel)
-        #             self.plotWindow.setGraphYLabel(ylabel)
-        #             self.plotWindow.setKeepDataAspectRatio(False)
-        #         else:
-        #             return
 
     def runFunction(self, cmdList):
         qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
         if type(cmdList) is not list:
             cmdList = [cmdList]
-        # TODO: keep same selection after function ran
         selectedH5Files = self.treeWidget.getSelectedFiles()
         model = self.treeWidget.treeview.findHdf5TreeModel()
         for h5file in selectedH5Files:
