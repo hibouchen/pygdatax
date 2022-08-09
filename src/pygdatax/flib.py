@@ -11,7 +11,8 @@ def find_direct_beam(m, corners=None):
         center = ndimage.measurements.center_of_mass(m, index='int')
     else:
         cropM = crop_image(m, corners)
-        centerCrop = ndimage.measurements.center_of_mass(cropM, index='int')
+        centerCrop = ndimage.measurements.center_of_mass(cropM)
+
         center = [centerCrop[0] + corners[1], centerCrop[1] + corners[0]]
     return list(reversed(center))
 
@@ -25,10 +26,14 @@ def crop_image(m, corners):
     Returns:
 
     """
-    i1 = int(corners[0])
-    i2 = int(corners[2])
-    j1 = int(corners[1])
-    j2 = int(corners[3])
+    i1 = max(int(corners[0]), 0)
+    i2 = min(int(corners[2]), m.shape[1]-1)
+    j1 = max(int(corners[1]), 0)
+    j2 = min(int(corners[3]), m.shape[0]-1)
+    if i1 == i2:
+        i2 += 1
+    if j1 == j2:
+        j2 +=1
     cropM = m[j1:j2, i1:i2]
     return cropM
 
@@ -304,7 +309,7 @@ def qMapWithResol(data_shape, x0, y0, x1, x2, y1, y2, dc, distance,
     return qx, qy, qz, dqx, dqy, dqz
 
 
-def sumSpec(m, om, distance, x0,y0, roi_width, roi_height, pixelSize=0.172):
+def sumSpec(m, om, distance, x0, y0, roi_width, roi_height, pixelSize=0.172, chi=0):
     """
     Sum specular intensity over the detector data over a ROI that is placed accroding to incidient angle.
     Args:
@@ -316,28 +321,18 @@ def sumSpec(m, om, distance, x0,y0, roi_width, roi_height, pixelSize=0.172):
         roi_width: pixel width of the roi
         roi_height: pixel height of the roi
         pixelSize: size of on pixel in mm
+        chi: angle between the vertical component of the detector and the vertical component of the sample in °
 
     Returns:
         count: sum over the roi
     """
-    #    center integration recatngle on direct beam
-    x1 = x0 - roi_width / 2
-    y1 = y0 - roi_height / 2
-    x2 = x0 + roi_width / 2
-    y2 = y0 + roi_height / 2
-    #    Shift integration box according to omega and distance
-    disp = np.tan(2 * np.pi * om / 180) * distance / pixelSize
-    y1 -= disp
-    y2 -= disp
-    # if the roi is not perfectly centered on a pixel corner, we add the sum of the border pixel weigthed by
-    # the covered area
-    # cropM = crop_image(m, [x1, y1, x2, y2])
-    # count = cropM.sum()
+    x1, y1, x2, y2 = get_roi(x0, y0, roi_width, roi_height, om, distance,
+                             pixel_size=pixelSize, chi=chi)
     count = sum_over_roi(m, [x1, y1, x2, y2])
     return count
 
 
-def getSpecularPostion(m, x0, y0, roi_width, roi_height, om, distance,
+def getSpecularPostion(m, x0, y0, roi_width, roi_height, om, distance, chi=0,
                        pixelSize=0.172, extraHeight=60, extraWidth=60):
     """
     Find the position of the maximum intensity pixel around the theoretical roi plus n extra size in order to
@@ -350,6 +345,7 @@ def getSpecularPostion(m, x0, y0, roi_width, roi_height, om, distance,
         roi_heigth: heigth of the roi in pixel
         om: incident angle in deg
         distance: sample to detector distance in mm
+        chi: vertical angular shift
         pixelSize: in mm
         extraHeight: extra roi heigth to find the max position
         extraWidth: extra roi heigth to find the max position
@@ -359,27 +355,25 @@ def getSpecularPostion(m, x0, y0, roi_width, roi_height, om, distance,
         yMax: vertical position of the maximum intensity
 
     """
-    x1 = x0 - roi_width/2 - extraWidth/2
-    y1 = y0 - roi_height/2 - extraHeight/2
-    x2 = x0 + roi_width/2 + extraWidth/2
-    y2 = y0 + roi_height/2 + extraHeight/2
-    disp = np.tan(2 * np.pi * om / 180) * distance / pixelSize
-    y2 -= disp
-    y1 -= disp
+    x1, y1, x2, y2 = get_roi(x0, y0, roi_width+extraWidth, roi_height/extraHeight,
+                             om, distance, pixel_size=0.172, chi=chi)
     cropM = crop_image(m, [x1, y1, x2, y2])
-    try:
-        specPos = cropM.argmax()
-        specPos = np.unravel_index(specPos, cropM.shape)
-        # specPos = find_direct_beam(m, [x1, y1, x2, y2])
-    except:
-        specPos = [0, 0]
+
+    # try:
+    specPos = cropM.argmax()
+    specPos = np.unravel_index(specPos, cropM.shape)
+    # specPos = find_direct_beam(m, corners=[x1, y1, x2, y2])
+    # except:
+    #     specPos = [0, 0]
     pos = [0, 0]
     pos[1] = (y1 + specPos[0])
     pos[0] = (x1 + specPos[1])
     return pos[0], pos[1]
+    # return specPos
 
 
-def get_roi(x0, y0, roi_width, roi_height):
+def get_roi(x0, y0, roi_width, roi_height, theta, distance,
+            pixel_size=0.172, chi=0):
     """
     Compute [X1,Y1,X2,Y2] coordinates of a roi defined by its center and sizes
     Args:
@@ -387,22 +381,32 @@ def get_roi(x0, y0, roi_width, roi_height):
         y0: vertical roi center
         roi_width:
         roi_height:
+        theta: angle of incicident (in °)
+        distance : sample to detector distance in mm
+        pixel_size: size of detector pixel in mm
+        chi: angle between vertical axis and the sample normal in °
 
     Returns:
+        [x1, y1, x2, y2]
 
     """
     x1 = x0 - roi_width / 2
     y1 = y0 - roi_height / 2
     x2 = x0 + roi_width / 2
     y2 = y0 + roi_height / 2
+    disp = np.tan(2 * np.pi * theta / 180) * distance / pixel_size
+    y2 -= disp
+    y1 -= disp
+    # shift roi according to the chi angle
+    x1 += np.tan(np.deg2rad(chi)) * (y0 - y1)
+    x2 += np.tan(np.deg2rad(chi)) * (y0 - y1)
     return [x1, y1, x2, y2]
 
 
-def roi_is_on_gap(x0, y0, roi_width, roi_height, theta, distance, pixelSize=0.172):
-    x1, y1, x2, y2 = get_roi(x0, y0, roi_width, roi_height)
-    disp = np.tan(2 * np.pi * theta / 180) * distance / pixelSize
-    y2 -= disp
-    y1 -= disp
+def roi_is_on_gap(x0, y0, roi_width, roi_height, theta, distance,
+                  pixelSize=0.172, chi=0):
+    x1, y1, x2, y2 = get_roi(x0, y0, roi_width, roi_height, theta, distance,
+                             pixel_size=pixelSize, chi=chi)
     gap_position = [[195, 211], [407, 423], [619, 635], [831, 847]]
     answer = False
     for gap in gap_position:
@@ -417,11 +421,12 @@ def roi_is_on_gap(x0, y0, roi_width, roi_height, theta, distance, pixelSize=0.17
 
 def sum_over_roi(image, corners):
     """
-
+    Sum 2D array over a given ROI with sub pixel accuracy.
         Args:
             image: 2D array
             corners: [x1,Y1, X2, Y2] (bottom left and top right corners)
         Returns:
+            sum over the ROI
 
     """
     x1 = corners[0]

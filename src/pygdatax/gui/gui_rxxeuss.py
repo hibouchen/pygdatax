@@ -1,3 +1,4 @@
+import h5py
 from silx.gui import qt, hdf5, colors
 from silx.math.fit import fittheories
 from silx.math.fit import FitManager, FitTheory
@@ -10,7 +11,6 @@ from silx.io.utils import is_group, is_dataset, is_file
 from silx.io.nxdata import is_valid_nxdata, get_default
 
 from pygdatax.gui.customsilx import Hdf5TreeModelRw, Hdf5TreeViewRw
-
 from pygdatax.icons import getQIcon
 import os
 from pathlib import Path
@@ -18,6 +18,8 @@ import fabio
 from pygdatax import nxlib, gui
 from pygdatax.instruments import xeussrx
 import numpy as np
+
+from pygdatax.flib import get_roi
 
 
 def fit_distance_and_offset(x, distance, offset):
@@ -264,13 +266,15 @@ class EdfRxTreatmentWidget(qt.QWidget):
                 offset = params['offset']
             # building roi
             try:
-                x1 = params['x0'] - params['roi_width'] / 2
-                x2 = params['x0'] + params['roi_width'] / 2
-                y1 = params['y0'] - params['roi_height'] / 2
-                y2 = params['y0'] + params['roi_height'] / 2
-                disp = np.tan(2 * np.deg2rad(omega - offset)) * params['distance'] / 0.172
-                y1 -= disp
-                y2 -= disp
+                x1, y1, x2, y2 = get_roi(params['x0'], params['y0'], params['roi_width'], params['roi_height'],
+                        omega-offset, params['distance'])
+                # x1 = params['x0'] - params['roi_width'] / 2
+                # x2 = params['x0'] + params['roi_width'] / 2
+                # y1 = params['y0'] - params['roi_height'] / 2
+                # y2 = params['y0'] + params['roi_height'] / 2
+                # disp = np.tan(2 * np.deg2rad(omega - offset)) * params['distance'] / 0.172
+                # y1 -= disp
+                # y2 -= disp
                 roi = [x1, y1, x2, y2]
             except TypeError:
                 roi = 4 * [None]
@@ -302,20 +306,22 @@ class EdfRxTreatmentWidget(qt.QWidget):
             roi_height = float(self.roiHeightLineEdit.text())
         except ValueError:
             roi_height = None
-
-        fileList, directBeamFile = self.table.get_sample_files()
-        outputFolder = os.path.abspath(os.path.join(self.table.directory, os.pardir))
-        outputFilename = os.path.relpath(self.table.directory, start=outputFolder) + '.nxs'
-        outputFullPath = os.path.join(outputFolder, outputFilename)
-        self.treatementClicked.emit(outputFullPath)
-        nxlib.build_rxnexus_from_edf(fileList, directBeamFile, outputFullPath,
-                                     offset=offset)
-        xeussrx.set_center(outputFullPath, x0=x0, y0=y0)
-        xeussrx.set_roi(outputFullPath, roi_width=roi_width, roi_height=roi_height)
-        xeussrx.set_distance(outputFullPath, distance=distance)
-        # offset is already set
-        xeussrx.compute_ref(outputFullPath)
-        self.treatementPerformed.emit(outputFullPath)
+        try:
+            fileList, directBeamFile = self.table.get_sample_files()
+            outputFolder = os.path.abspath(os.path.join(self.table.directory, os.pardir))
+            outputFilename = os.path.relpath(self.table.directory, start=outputFolder) + '.nxs'
+            outputFullPath = os.path.join(outputFolder, outputFilename)
+            self.treatementClicked.emit(outputFullPath)
+            nxlib.build_rxnexus_from_edf(fileList, directBeamFile, outputFullPath,
+                                         offset=offset)
+            xeussrx.set_center(outputFullPath, x0=x0, y0=y0)
+            xeussrx.set_roi(outputFullPath, roi_width=roi_width, roi_height=roi_height)
+            xeussrx.set_distance(outputFullPath, distance=distance)
+            # offset is already set
+            xeussrx.compute_ref(outputFullPath)
+            self.treatementPerformed.emit(outputFullPath)
+        except:
+            print("treatment could not be performed")
         qt.QApplication.restoreOverrideCursor()
 
     def set_directory(self):
@@ -996,40 +1002,32 @@ class NexusRxTreeWidget(qt.QWidget):
         if not menu.isEmpty():
             menu.addSeparator()
 
+        all_files = True
+        # check if all items are h5py files
         for obj in selectedObjects:
             h5 = obj.h5py_object
-
-            name = obj.name
-            if name.startswith("/"):
-                name = name[1:]
-            if name == "":
-                name = "the root"
-
-            # action = qt.QAction("Show %s" % name, event.source())
-            # action.triggered.connect(lambda: self.displayData(h5))
-            # menu.addAction(action)
-            #
-            # if silx.io.is_dataset(h5):
-            #     action = qt.QAction("Use as a new custom signal", event.source())
-            #     action.triggered.connect(lambda: self.useAsNewCustomSignal(h5))
+            if not silx.io.is_file(h5):
+                all_files = False
+            # if silx.io.is_file(h5):
+            #     action = qt.QAction("Close %s" % obj.local_filename, event.source())
+            #     action.triggered.connect(lambda: self.treeview.findHdf5TreeModel().removeH5pyObject(h5))
             #     menu.addAction(action)
-            #
-            # if silx.io.is_group(h5) and silx.io.nxdata.is_valid_nxdata(h5):
-            #     action = qt.QAction("Use as a new custom NXdata", event.source())
-            #     action.triggered.connect(lambda: self.useAsNewCustomNxdata(h5))
+            #     action = qt.QAction("Synchronize %s" % obj.local_filename, event.source())
+            #     action.triggered.connect(lambda: self._synchronizeH5pyObject(h5))
             #     menu.addAction(action)
-
-            if silx.io.is_file(h5):
-                action = qt.QAction("Close %s" % obj.local_filename, event.source())
-                action.triggered.connect(lambda: self.treeview.findHdf5TreeModel().removeH5pyObject(h5))
-                menu.addAction(action)
-                action = qt.QAction("Synchronize %s" % obj.local_filename, event.source())
-                action.triggered.connect(lambda: self._synchronizeH5pyObject(h5))
-                menu.addAction(action)
-            if is_valid_nxdata(h5):
-                action = qt.QAction("Delete %s" % h5.name, event.source())
-                action.triggered.connect(lambda: self._deleteDataset(obj))
-                menu.addAction(action)
+        if all_files and len(selectedObjects) > 1:
+            action = qt.QAction("Concatenate files", event.source())
+            action.setIcon(getQIcon('concat.ico'))
+            action.triggered.connect(lambda: self._concat(obj))
+            menu.addAction(action)
+        else:
+            for obj in selectedObjects:
+                h5 = obj.h5py_object
+                if is_valid_nxdata(h5):
+                    action = qt.QAction("Delete %s" % h5.name, event.source())
+                    action.setIcon(icons.getQIcon("remove"))
+                    action.triggered.connect(lambda: self._deleteDataset(self.getSelectedFiles()))
+                    menu.addAction(action)
 
     def on_tree_selection(self):
         """Emit the NexusRXTreeWidget.selectedNodeChangeSignal which is a list of
@@ -1076,7 +1074,6 @@ class NexusRxTreeWidget(qt.QWidget):
             relativePath = self.__getRelativePath(model, rootIndex, index)
             selectedItems.append((rootRow, relativePath))
             h5files.add(h5.file)
-            print(h5files)
         return h5files
 
     def _deleteDataset(self, h5node):
@@ -1089,30 +1086,10 @@ class NexusRxTreeWidget(qt.QWidget):
             self._synchronizeH5pyObject(h5node.local_file)
         else:
             print('canceled operation')
-        # index = model.indexFromH5Object(h5node)
-        # print(index)
-        # selectedItems = []
-        # model = self.treeview.model()
-        # h5files = set([])
-        # while len(indexes) > 0:
-        #     index = indexes.pop(0)
-        #     if index.column() != 0:
-        #         continue
-        #     h5 = model.data(index, role=Hdf5TreeModel.H5PY_OBJECT_ROLE)
-        #     rootIndex = index
-        #     # Reach the root of the tree
-        #     while rootIndex.parent().isValid():
-        #         rootIndex = rootIndex.parent()
-        #     rootRow = rootIndex.row()
-        #     relativePath = self.__getRelativePath(model, rootIndex, index)
-        #     selectedItems.append((rootRow, relativePath))
-        #     h5files.add(h5.file)
-        #
-        # if len(h5files) != 0:
-        #     model = self.treeview.findHdf5TreeModel()
-        #     for h5 in h5files:
-        #         row = model.h5pyObjectRow(h5)
-        #         model.removeH5pyObject(h5)
+
+    def _concat(self, h5files):
+        firstname = h5files[0].filename
+        name, done = qt.QInputDialog.getText(self, 'Concatenate files', 'new file name:', qt.QLineEdit.Normal, basename)
 
 
 class XeussRxMainWindow(qt.QMainWindow):

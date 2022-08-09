@@ -286,7 +286,8 @@ def build_rxnexus_from_edf(fileList, directBeamFile, outputFile,
                          temperature=nx.NXfield(float(header['Temperature']), attrs={'units': '°C'}),
                          count_time=nx.NXfield(np.zeros(len(fileList)), attrs={'units': 's'}),
                          description=header['Comment'],
-                         offset=nx.NXfield(float(offset), attrs={'units': 'deg'})
+                         offset=nx.NXfield(float(offset), attrs={'units': 'deg'}),
+                         chi=nx.NXfield(0.0, attrs={'units': 'deg'})
                          )
     entry.insert(sample)
     nFile = len(fileList)

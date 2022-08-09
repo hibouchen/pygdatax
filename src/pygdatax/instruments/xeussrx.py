@@ -73,6 +73,19 @@ def set_offset(root: nx.NXroot, offset: float = None) -> None:
         root.raw_data.sample.offset = offset
 
 
+def set_chi(root: nx.NXroot, chi: float = None) -> None:
+    """
+    Chi angle in deg
+    Args:
+        root: NXroot
+        chi: angle between vertical detector axis and the sample normal
+
+    Returns:
+
+    """
+    root.raw_data.sample.chi = chi
+
+
 @nxlib.rxtreatment_function
 def find_center(root, roi=None):
     if roi is None:
@@ -135,7 +148,7 @@ def compute_ref(root: nx.NXroot) -> None:
             specPosX[i] = np.nan
             specPosY[i] = np.nan
         else:
-            d = root.raw_data.image_stack.data[i, :, :]
+            d = root.raw_data.image_stack.data[i, :, :].nxdata
             count[i] = flib.sumSpec(d, theta[i], distance, x0, y0,
                                     roi_width, roi_height, pixelSize=0.172)
             # correction by solid angle
@@ -476,12 +489,64 @@ def fit_distance_and_offset(root: nx.NXroot, fit_distance: bool = True, fit_offs
     root.raw_data.sample.offset = res.params['offset']
     fitData = nx.NXdata(nx.NXfield(res.best_fit, name='specPosY', attrs={'units': 'deg'}),
                         nx.NXfield(om[index], name='omega',attrs={'units': 'deg'}))
+    if 'fit_specular_position' in root.reflectivity:
+        del root['reflectivity/fit_specular_position']
     root.reflectivity.fit_specular_position = fitData
 
 
 @nxlib.rxtreatment_function(output_file=True)
-def concatenate(file1, file2):
-    return
+def concatenate(outputFile: str, file1: str, file2: str) -> str:
+    root1 = nx.nxload(file1, mmode='r+')
+    root2 = nx.nxload(file2, mmode='r+')
+    root3 = nx.NXroot()
+    root3.attrs['NX_class'] = b'NXroot'
+    if 'reflectivity' in root1.keys() and 'reflectivity' in root2.keys():
+        root3.reflectivity = nx.NXentry()
+        if 'data' in root1.reflectivity.keys() and 'data' in root2.reflectivity.key():
+            q1 = root1.reflectivity.data.Q.nxdata
+            r1 = root1.reflectivity.data.R.nxdata
+            dr1 = root1.reflectivity.data.R_errors.nxdata
+            q2 = root2.reflectivity.data.Q.nxdata
+            r2 = root2.reflectivity.data.R.nxdata
+            dr2 = root2.reflectivity.data.R_errors.nxdata
+            q3 = np.append(q1, q2)
+            r3 = np.append(r1, r2)
+            dr3 = np.append(dr1, dr2)
+            indexes = np.argsort(q3)
+            q3 = q3[indexes]
+            r3 = r3[indexes]
+            dr3 = dr3[indexes]
+            data = nx.NXdata(nx.NXfield(r3, name='R'),
+                             axes=[nx.NXfield(q3,name='Q', attrs={"units": r'$\AA^{-1}$'})],
+                             errors=dr3)
+            root3.reflectivity.data = data
+            root3.reflectivity.attrs['default'] = 'data'
+            root3.attrs['default'] = 'reflectivity'
+        if 'data_corr' in root1.reflectivity.keys() and 'data_corr' in root2.reflectivity.key():
+            q1 = root1.reflectivity.data_corr.Q.nxdata
+            r1 = root1.reflectivity.data_corr.R_corr.nxdata
+            dr1 = root1.reflectivity.data_corr.R_corr_errors.nxdata
+            q2 = root2.reflectivity.data_corr.Q.nxdata
+            r2 = root2.reflectivity.data_corr.R_corr.nxdata
+            dr2 = root2.reflectivity.data_corr.R_corr_errors.nxdata
+            q3 = np.append(q1, q2)
+            r3 = np.append(r1, r2)
+            dr3 = np.append(dr1, dr2)
+            indexes = np.argsort(q3)
+            q3 = q3[indexes]
+            r3 = r3[indexes]
+            dr3 = dr3[indexes]
+            data = nx.NXdata(nx.NXfield(r3, name='R_corr'),
+                             axes=[nx.NXfield(q3, name='Q', attrs={"units": r'$\AA^{-1}$'})],
+                             errors=dr3)
+            root3.reflectivity.data_corr = data
+            root3.reflectivity.attrs['default'] = 'data'
+            root3.attrs['default'] = 'reflectivity'
+            root3.save(outputFile)
+
+
+
+
 
 
 def automatic_treatment(data_folder, distance=1216):
