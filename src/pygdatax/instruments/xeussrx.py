@@ -5,7 +5,7 @@ from scipy import ndimage
 from scipy.special import erf
 from pygdatax import flib
 from pygdatax import nxlib
-
+from silx.image.bilinear import BilinearImage
 
 @nxlib.rxtreatment_function
 def set_roi(root: nx.NXroot, roi_width: int = 20, roi_height: int = 10) -> None:
@@ -241,6 +241,7 @@ def autoset_roi(root: nx.NXroot) -> None:
     root.raw_data.direct_beam.roi_height = int(np.abs(15*fitParams['sigy'].value))
 
 
+# FIXME: take into acount chi angle for integration
 @nxlib.rxtreatment_function
 def offspecular_angular_map(root: nx.NXroot) -> None:
     """
@@ -253,34 +254,59 @@ def offspecular_angular_map(root: nx.NXroot) -> None:
     """
     nPoints = len(root.raw_data.sample.om.nxdata)
     imageShape = root.raw_data.direct_beam.data.data.nxdata.shape
-    # offMap = np.empty((imageShape[0], nPoints))
-    # stack = root.raw_data.image_stack.data.nxdata
     x0 = root.raw_data.direct_beam.x0.nxdata
     y0 = root.raw_data.direct_beam.y0.nxdata
     roi_width = root.raw_data.direct_beam.roi_width.nxdata
     distance = root.raw_data.instrument.detector.distance.nxdata
+    pixel_size = root.raw_data.instrument.detector.x_pixel_size.nxdata
+
     if 'chi' in root.raw_data.sample:
         chi = root.raw_data.sample.chi.nxdata
     else:
         chi = 0
-    omGrid, yGrid = np.meshgrid(root.raw_data.sample.om.nxdata, np.arange(imageShape[0]))
 
-    alphaiGrid = omGrid - root.raw_data.sample.offset.nxdata
-    alphafGrid = np.arctan((y0 - yGrid) / np.cos(np.deg2rad(chi)) * 0.172 / distance) * 180 / np.pi-2*alphaiGrid
-    # roi = [x0 - roi_width / 2, 0, x0 + roi_width / 2, imageShape[0]]
-    h_disp = np.tan(np.deg2rad(chi)) * (y0 - np.arange(imageShape[0]))
-    offMap = np.empty_like(alphaiGrid)
+    alphai = root.raw_data.sample.om.nxdata - root.raw_data.sample.offset.nxdata
+    yGrid, xGrid = np.indices(imageShape)
+    rGrid = np.sqrt((y0-yGrid)**2+(xGrid-x0)**2) * pixel_size
+    # profile start point
+    endPt = [0, x0 - np.tan(np.deg2rad(chi))*y0]
+    startPt = [imageShape[0], x0 + np.tan(np.deg2rad(chi))*(imageShape[0]-y0)]
+    profileData = []
+    profileAlphai = []
+    profileAlphaf_alphai = []
+
     for i in range(nPoints):
-        roi = [x0 - roi_width / 2 + h_disp[i], 0, x0 + roi_width / 2 + h_disp[i], imageShape[0]]
-        d = root.raw_data.image_stack.data[i, :, :]
-        cropM = flib.crop_image(d.nxdata, roi)
-        offMap[:, i] = np.sum(cropM, axis=1) / root.raw_data.sample.count_time.nxdata[i]
+        # roi = [x0 - roi_width / 2 + h_disp[i], 0, x0 + roi_width / 2 + h_disp[i], imageShape[0]]
+        # d = root.raw_data.image_stack.data[i, :, :]
+        bilinear = BilinearImage(root.raw_data.image_stack.data[i, :, :].nxdata / root.raw_data.sample.count_time.nxdata[i])
+        profileData.append(bilinear.profile_line((startPt[0] - 0.5, startPt[1] - 0.5),
+                                                 (endPt[0] - 0.5, endPt[1] - 0.5),
+                                                 roi_width,
+                                                 method='mean'))  # method can be mean or sum
+        profileAlphai.append(alphai[i] * np.ones_like(profileData[i]))  # method can be mean or sum
+        bilinear = BilinearImage(np.rad2deg(np.arctan(rGrid/distance))-2*alphai[i])
+        profileAlphaf_alphai.append(bilinear.profile_line((startPt[0] - 0.5, startPt[1] - 0.5),
+                                                          (endPt[0] - 0.5, endPt[1] - 0.5),
+                                                          roi_width,
+                                                          method='mean'))  # method can be mean or sum
 
+        # cropM = flib.crop_image(d.nxdata, roi)
+        # offMap[:, i] = np.sum(cropM, axis=1) / root.raw_data.sample.count_time.nxdata[i]
+        # offMap[:, i] = profile
+    offMap = np.array(profileData).flatten()
+    alphai = np.array(profileAlphai).flatten()
+    alphaf_alphai = np.array(profileAlphaf_alphai).flatten()
+    indexes = ~np.isnan(offMap)
+    offMap = offMap[indexes]
+    alphai = alphai[indexes]
+    alphaf_alphai = alphaf_alphai[indexes]
     offData = nx.NXdata()
     offData.nxsignal = nx.NXfield(offMap.flatten(), name='data')
-    offData.nxaxes = [nx.NXfield(alphafGrid.flatten(), name='alpha_f_minus_alpha_i', attrs={'units': 'deg'}),
-                      nx.NXfield(alphaiGrid.flatten(), name='alpha_i', attrs={'units': 'deg'})
+    offData.nxaxes = [nx.NXfield(alphaf_alphai.flatten(), name='alpha_f_minus_alpha_i', attrs={'units': 'deg'}),
+                      nx.NXfield(alphai.flatten(), name='alpha_i', attrs={'units': 'deg'})
                       ]
+    # offData.ai = nx.NXfield(alphai)
+    # offData.af = nx.NXfield(alphaf_alphai)
     if 'off_specular' in root.keys():
         if 'data' in root.off_specular:
             del root['off_specular/data']
@@ -294,7 +320,7 @@ def offspecular_angular_map(root: nx.NXroot) -> None:
 
 
 @nxlib.rxtreatment_function
-def bin_angular_offspecular(root: nx.NXroot, x_bins: int = 500, y_bins: int = 500) -> None:
+def bin_angular_offspecular(root: nx.NXroot, x_bins: int = 1000, y_bins: int = 200) -> None:
     """
     bin the angular off specualr map to a (x_bins, y_bins) 2D array for easier represention and store it with the off_specular/data_binned entry
     Args:
@@ -335,6 +361,49 @@ def bin_angular_offspecular(root: nx.NXroot, x_bins: int = 500, y_bins: int = 50
                                               axes=(nx.NXfield(x, name='alpha_i'),
                                                     nx.NXfield(y, name='alpha_f_minus_alpha_i'))
                                               )
+
+@nxlib.rxtreatment_function
+def bin_q_offspecular(root: nx.NXroot, qx_bins: int = 1000, qz_bins: int = 200) -> None:
+    """
+    bin the angular off specualr map to a (x_bins, y_bins) 2D array for easier represention and store it with the off_specular/data_binned entry
+    Args:
+        root: NXroot
+        qx_bins: number of bins for qx
+        qz_bins: number of bins for qz
+    """
+    if 'off_specular' not in root.keys():
+        print("no off specular data found")
+        return
+    else:
+        if 'data_Q' not in root.off_specular:
+            print("no off specular data found")
+            return
+
+    data = root.off_specular.data_Q.data.nxdata
+    qx = root.off_specular.data_Q.Qx.nxdata
+    qz = root.off_specular.data_Q.Qz.nxdata
+    qx_edges = np.histogram_bin_edges(qx, bins=qx_bins)
+    qz_edges = np.histogram_bin_edges(qz, bins=qz_bins)
+
+    count, b, c = np.histogram2d(qx, qz, (qx_edges, qz_edges))
+    count1 = np.maximum(1, count)
+    bins_azim = b[1:]
+    x = (b[1:] + b[:-1]) / 2.0
+    # bins_deg = c[1:]
+    y = (c[1:] + c[:-1]) / 2.0
+    sum_, b, c = np.histogram2d(qx, qz, (qx_edges, qz_edges),
+                                weights=data)
+    i = sum_ / count1
+    i[count == 0] = -1
+    i_masked = np.ma.masked_less(i, 0, copy=True)
+    i = sum_ / count1
+    i[count == 0] = -1
+    if 'data_Q_binned' in root.off_specular:
+        del root['off_specular/data_Q_binned']
+    root.off_specular.data_Q_binned = nx.NXdata(signal=i, name='data',
+                                                axes=(nx.NXfield(y, name='Qz'),
+                                                      nx.NXfield(x, name='Qx'))
+                                                )
 
 
 @nxlib.rxtreatment_function
@@ -601,5 +670,5 @@ if __name__ == '__main__':
     # folder = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH1_10_2000rpm_pos1'
     # folder = '/home/achennev/Documents/xeuss/Depot_Au_EchSOLEIL_pos2'
     # automatic_treatment(folder, distance=1214)
-    file1 = '/home/achennev/Documents/xeuss/Depot_Au_EchSOLEIL_pos1.nxs'
-    off_specular_map(file1)
+    file = '/home/achennev/Documents/collab lay theng/2020-02-18-LT/SiP2_pos1.nxs'
+    offspecular_angular_map(file)

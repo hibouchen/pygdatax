@@ -466,7 +466,6 @@ class EdfViewerRX(gui.DataView):
                     return
                 elif not nxd.is_valid:
                     return
-                print(str(h5py_object))
                 legend = os.path.split(h5py_object.file.filename)[1] + h5py_object.name
                 if nxd.is_curve:
                     xlabel = nxd.axes_names[0]
