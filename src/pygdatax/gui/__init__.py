@@ -831,6 +831,8 @@ class NexusTreeWidget(qt.QWidget):
         self.treeview.selectionModel().selectionChanged.connect(self.on_tree_selection)
 
     def load_files(self, files):
+        if type(files) is not list:
+            files = list(files)
         model = self.treeview.findHdf5TreeModel()
         model.clear()
         for file in files:
@@ -1327,7 +1329,6 @@ class DataView(PlotWindow):
         roisList = self.roiManager.getRois()
         if len(roisList)>1:
             self.roiManager.removeRoi(roisList[0])
-        roisList = self.roiManager.getRois()
         if roi.getName() == '':
             roi.setName('ROI %d' % len(self.roiManager.getRois()))
         # if isinstance(roi, LineMixIn):
@@ -1366,6 +1367,9 @@ class DataView(PlotWindow):
                     data = image.getData(copy=False)
                     center = center_of_mass(data[int(point[1]):int(point[1])+int(size[1]),int(point[0]):int(point[0])+int(size[0])])
                     roiCenter = CrossROI()
+                    # roiCenter.setSelectable(True)
+                    # roiCenter.setEditable(True)
+
                     absoluteCenter = [center[1]+int(point[0]), center[0]+int(point[1])]
                     roiCenter.setPosition(np.array(absoluteCenter))
                     label = 'beam center\n x0 : %.3f y0: %.3f' % (absoluteCenter[0], absoluteCenter[1])

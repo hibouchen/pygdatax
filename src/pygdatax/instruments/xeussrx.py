@@ -3,7 +3,6 @@ import numpy as np
 from lmfit.model import Model
 from scipy import ndimage
 from scipy.special import erf
-
 from pygdatax import flib
 from pygdatax import nxlib
 
@@ -72,13 +71,13 @@ def set_offset(root: nx.NXroot, offset: float = None) -> None:
     if offset is not None:
         root.raw_data.sample.offset = offset
 
-
+@nxlib.rxtreatment_function
 def set_chi(root: nx.NXroot, chi: float = None) -> None:
     """
     Chi angle in deg
     Args:
         root: NXroot
-        chi: angle between vertical detector axis and the sample normal
+        chi: angle between vertical detector axis and the sample normal in deg
 
     Returns:
 
@@ -126,9 +125,13 @@ def compute_ref(root: nx.NXroot) -> None:
     y0 = root.raw_data.direct_beam.y0.nxdata
     roi_width = root.raw_data.direct_beam.roi_width.nxdata
     roi_height = root.raw_data.direct_beam.roi_height.nxdata
+    if 'chi' in root.raw_data.sample:
+        chi = root.raw_data.sample.chi.nxdata
+    else:
+        chi = 0
     # d = root.raw_data.image_stack.data.nxdata
     sumEB = flib.sumSpec(root.raw_data.direct_beam.data.data.nxdata, 0, distance, x0, y0,
-                         roi_width, roi_height, pixelSize=0.172)
+                         roi_width, roi_height, pixelSize=0.172, chi=chi)
     sumEB /= root.raw_data.direct_beam.count_time.nxdata
     root.raw_data.direct_beam.flux = nx.NXfield(sumEB, attrs={'units': r's$^{-1}$'})
     # with root.raw_data.image_stack.data as slab:
@@ -150,12 +153,13 @@ def compute_ref(root: nx.NXroot) -> None:
         else:
             d = root.raw_data.image_stack.data[i, :, :].nxdata
             count[i] = flib.sumSpec(d, theta[i], distance, x0, y0,
-                                    roi_width, roi_height, pixelSize=0.172)
+                                    roi_width, roi_height, pixelSize=0.172,chi=chi)
             # correction by solid angle
             count[i] /= np.cos(2*np.deg2rad(theta[i]))**3
             # find specular position
             specPosX[i], specPosY[i] = flib.getSpecularPostion(d, x0, y0, roi_width, roi_height, theta[i],
-                                                               distance, pixelSize=0.172, extraHeight=60, extraWidth=60)
+                                                               distance, pixelSize=0.172, extraHeight=60, extraWidth=60,
+                                                               chi=chi)
 
     # specular data
     data = nx.NXdata()
@@ -255,26 +259,28 @@ def offspecular_angular_map(root: nx.NXroot) -> None:
     y0 = root.raw_data.direct_beam.y0.nxdata
     roi_width = root.raw_data.direct_beam.roi_width.nxdata
     distance = root.raw_data.instrument.detector.distance.nxdata
+    if 'chi' in root.raw_data.sample:
+        chi = root.raw_data.sample.chi.nxdata
+    else:
+        chi = 0
     omGrid, yGrid = np.meshgrid(root.raw_data.sample.om.nxdata, np.arange(imageShape[0]))
 
     alphaiGrid = omGrid - root.raw_data.sample.offset.nxdata
-    alphafGrid = np.arctan((y0 - yGrid) * 0.172 / distance) * 180 / np.pi-2*alphaiGrid
-    roi = [x0 - roi_width / 2, 0, x0 + roi_width / 2, imageShape[0]]
+    alphafGrid = np.arctan((y0 - yGrid) / np.cos(np.deg2rad(chi)) * 0.172 / distance) * 180 / np.pi-2*alphaiGrid
+    # roi = [x0 - roi_width / 2, 0, x0 + roi_width / 2, imageShape[0]]
+    h_disp = np.tan(np.deg2rad(chi)) * (y0 - np.arange(imageShape[0]))
     offMap = np.empty_like(alphaiGrid)
     for i in range(nPoints):
+        roi = [x0 - roi_width / 2 + h_disp[i], 0, x0 + roi_width / 2 + h_disp[i], imageShape[0]]
         d = root.raw_data.image_stack.data[i, :, :]
         cropM = flib.crop_image(d.nxdata, roi)
         offMap[:, i] = np.sum(cropM, axis=1) / root.raw_data.sample.count_time.nxdata[i]
-    # q = np.sin(np.deg2rad(alphai+alphaf))*4*np.pi/1.542
 
     offData = nx.NXdata()
     offData.nxsignal = nx.NXfield(offMap.flatten(), name='data')
     offData.nxaxes = [nx.NXfield(alphafGrid.flatten(), name='alpha_f_minus_alpha_i', attrs={'units': 'deg'}),
                       nx.NXfield(alphaiGrid.flatten(), name='alpha_i', attrs={'units': 'deg'})
                       ]
-    # offData.attrs['interpretation'] = "image"
-
-
     if 'off_specular' in root.keys():
         if 'data' in root.off_specular:
             del root['off_specular/data']

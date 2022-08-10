@@ -27,9 +27,9 @@ def crop_image(m, corners):
 
     """
     i1 = max(int(corners[0]), 0)
-    i2 = min(int(corners[2]), m.shape[1]-1)
+    i2 = min(int(corners[2]), m.shape[1])
     j1 = max(int(corners[1]), 0)
-    j2 = min(int(corners[3]), m.shape[0]-1)
+    j2 = min(int(corners[3]), m.shape[0])
     if i1 == i2:
         i2 += 1
     if j1 == j2:
@@ -342,7 +342,7 @@ def getSpecularPostion(m, x0, y0, roi_width, roi_height, om, distance, chi=0,
         x0: horizontal beam center in pixel
         y0: vertical beam center in pixel
         roi_width: width of the roi in pixel
-        roi_heigth: heigth of the roi in pixel
+        roi_height: heigth of the roi in pixel
         om: incident angle in deg
         distance: sample to detector distance in mm
         chi: vertical angular shift

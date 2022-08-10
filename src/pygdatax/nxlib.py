@@ -208,7 +208,7 @@ def build_nexus_from_edf(filename):
     return root
 
 def build_rxnexus_from_edf(fileList, directBeamFile, outputFile,
-                           offset=0, length=20):
+                           offset=0, length=20, chi=0):
     fileObj = fabio.open(fileList[0])
     header = fileObj.header
     root = nx.NXroot()
@@ -287,7 +287,7 @@ def build_rxnexus_from_edf(fileList, directBeamFile, outputFile,
                          count_time=nx.NXfield(np.zeros(len(fileList)), attrs={'units': 's'}),
                          description=header['Comment'],
                          offset=nx.NXfield(float(offset), attrs={'units': 'deg'}),
-                         chi=nx.NXfield(0.0, attrs={'units': 'deg'})
+                         chi=nx.NXfield(chi, attrs={'units': 'deg'})
                          )
     entry.insert(sample)
     nFile = len(fileList)

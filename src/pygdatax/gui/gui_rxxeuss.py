@@ -209,6 +209,8 @@ class EdfRxTreatmentWidget(qt.QWidget):
         self.distanceLineEdit = qt.QLineEdit('1214')
         # define the angular offset in deg
         self.offsetLineEdit = qt.QLineEdit('0')
+        # define the chi angle
+        self.chiLineEdit = qt.QLineEdit('0')
         # roi dimension
         self.roiWidthLineEdit = qt.QLineEdit('40')
         self.roiWidthLineEdit.setValidator(qt.QIntValidator())
@@ -225,6 +227,7 @@ class EdfRxTreatmentWidget(qt.QWidget):
         formLayout.addRow('y0 (pixels):', self.y0LineEdit)
         formLayout.addRow('distance (mm):', self.distanceLineEdit)
         formLayout.addRow('offset (°) :', self.offsetLineEdit)
+        formLayout.addRow('chi (°) :', self.chiLineEdit)
         formLayout.addRow('roi width (pixels):', self.roiWidthLineEdit)
         formLayout.addRow('roi height (pixels):', self.roiHeightLineEdit)
         # general layout
@@ -249,6 +252,7 @@ class EdfRxTreatmentWidget(qt.QWidget):
         self.y0LineEdit.textEdited.connect(self.on_parameters_changed)
         self.distanceLineEdit.textChanged.connect(self.on_parameters_changed)
         self.offsetLineEdit.textChanged.connect(self.on_parameters_changed)
+        self.chiLineEdit.textChanged.connect(self.on_parameters_changed)
         self.roiWidthLineEdit.textChanged.connect(self.on_parameters_changed)
         self.roiHeightLineEdit.textChanged.connect(self.on_parameters_changed)
 
@@ -261,13 +265,15 @@ class EdfRxTreatmentWidget(qt.QWidget):
             if path == self.table.directBeamFile:
                 omega = 0
                 offset = 0
+                chi = 0
             else:
                 omega = float(self.table.item(row, 2).text())
                 offset = params['offset']
+                chi = params['chi']
             # building roi
             try:
                 x1, y1, x2, y2 = get_roi(params['x0'], params['y0'], params['roi_width'], params['roi_height'],
-                        omega-offset, params['distance'])
+                                         omega-offset, params['distance'], pixel_size=0.172, chi=chi)
                 # x1 = params['x0'] - params['roi_width'] / 2
                 # x2 = params['x0'] + params['roi_width'] / 2
                 # y1 = params['y0'] - params['roi_height'] / 2
@@ -306,6 +312,11 @@ class EdfRxTreatmentWidget(qt.QWidget):
             roi_height = float(self.roiHeightLineEdit.text())
         except ValueError:
             roi_height = None
+
+        try:
+            chi = float(self.chiLineEdit.text())
+        except ValueError:
+            chi = 0
         try:
             fileList, directBeamFile = self.table.get_sample_files()
             outputFolder = os.path.abspath(os.path.join(self.table.directory, os.pardir))
@@ -313,7 +324,7 @@ class EdfRxTreatmentWidget(qt.QWidget):
             outputFullPath = os.path.join(outputFolder, outputFilename)
             self.treatementClicked.emit(outputFullPath)
             nxlib.build_rxnexus_from_edf(fileList, directBeamFile, outputFullPath,
-                                         offset=offset)
+                                         offset=offset, chi=chi)
             xeussrx.set_center(outputFullPath, x0=x0, y0=y0)
             xeussrx.set_roi(outputFullPath, roi_width=roi_width, roi_height=roi_height)
             xeussrx.set_distance(outputFullPath, distance=distance)
@@ -355,19 +366,23 @@ class EdfRxTreatmentWidget(qt.QWidget):
             if path == self.table.directBeamFile:
                 omega = 0
                 offset = 0
+                chi = 0
             else:
                 omega = float(self.table.item(row, 2).text())
                 offset = params['offset']
+                chi = params['chi']
             # building roi
             try:
-                x1 = params['x0'] - params['roi_width']/2
-
-                x2 = params['x0'] + params['roi_width'] / 2
-                y1 = params['y0'] - params['roi_height'] / 2
-                y2 = params['y0'] + params['roi_height'] / 2
-                disp = np.tan(2*np.deg2rad(omega-offset))*params['distance'] / 0.172
-                y1 -= disp
-                y2 -= disp
+                x1, y1, x2, y2 = get_roi(params['x0'], params['y0'], params['roi_width'], params['roi_height'],
+                                         omega - offset, params['distance'], pixel_size=0.172, chi=chi)
+                # x1 = params['x0'] - params['roi_width']/2
+                #
+                # x2 = params['x0'] + params['roi_width'] / 2
+                # y1 = params['y0'] - params['roi_height'] / 2
+                # y2 = params['y0'] + params['roi_height'] / 2
+                # disp = np.tan(2*np.deg2rad(omega-offset))*params['distance'] / 0.172
+                # y1 -= disp
+                # y2 -= disp
                 roi = [x1, y1, x2, y2]
             except TypeError:
                 roi = 4*[None]
@@ -399,6 +414,10 @@ class EdfRxTreatmentWidget(qt.QWidget):
             params['roi_height'] = float(self.roiHeightLineEdit.text())
         except ValueError:
             params['roi_height'] = None
+        try:
+            params['chi'] = float(self.chiLineEdit.text())
+        except ValueError:
+            params['chi'] = 0
 
         return params
 
@@ -424,12 +443,13 @@ class EdfViewerRX(gui.DataView):
         self.roiManager.disconnect()
         roisList = self.roiManager.getRois()
         for r in roisList:
-            # if not isinstance(r, CrossROI):
-            self.roiManager.removeRoi(r)
+            if not isinstance(r, CrossROI):
+                self.roiManager.removeRoi(r)
         currentRoi = RectangleROI()
         currentRoi.setGeometry(origin=[roi[0], roi[1]], size=[roi[2] - roi[0], roi[3] - roi[1]])
         self.roiManager.addRoi(currentRoi)
         self.roiManager.sigRoiAdded.connect(self.updateAddedRegionOfInterest)
+
 
     def displayH5pyObject(self, h5pyObjectList):
         if type(h5pyObjectList) is not list:
@@ -1250,6 +1270,9 @@ if __name__ == '__main__':
     # w.edfWidget.directoryLineEdit.setText('/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH1_10_1000_pos1')
     # w = NexusRxTreeWidget()
     w = XeussRxMainWindow()
+    w.edfWidget.directoryLineEdit.setText('/home/achennev/Documents/collab lay theng/2020-02-18-LT/SiP2_pos1')
+    model = w.treeWidget.treeview.findHdf5TreeModel()
+    model.insertFile('/home/achennev/Documents/collab lay theng/2020-02-18-LT/SiP2_pos1.nxs')
     #
     # model = w._treeview.model()
     # model.insertFile('/home/achennev/Bureau/PIL pour tiago/2020-10-22-TOC/2020-10-22-TOC_0_52473.nxs')
