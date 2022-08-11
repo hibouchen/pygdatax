@@ -561,7 +561,7 @@ def fit_distance_and_offset(root: nx.NXroot, fit_distance: bool = True, fit_offs
     print(res.fit_report())
     # res.plot()
     root.raw_data.instrument.detector.distance = res.params['distance'].value
-    root.raw_data.sample.offset = res.params['offset']
+    root.raw_data.sample.offset = res.params['offset'].value
     fitData = nx.NXdata(nx.NXfield(res.best_fit, name='specPosY', attrs={'units': 'deg'}),
                         nx.NXfield(om[index], name='omega',attrs={'units': 'deg'}))
     if 'fit_specular_position' in root.reflectivity:
