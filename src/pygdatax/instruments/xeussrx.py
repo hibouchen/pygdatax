@@ -569,55 +569,82 @@ def fit_distance_and_offset(root: nx.NXroot, fit_distance: bool = True, fit_offs
     root.reflectivity.fit_specular_position = fitData
 
 
-@nxlib.rxtreatment_function(output_file=True)
-def concatenate(outputFile: str, file1: str, file2: str) -> str:
-    root1 = nx.nxload(file1, mmode='r+')
-    root2 = nx.nxload(file2, mmode='r+')
-    root3 = nx.NXroot()
-    root3.attrs['NX_class'] = b'NXroot'
-    if 'reflectivity' in root1.keys() and 'reflectivity' in root2.keys():
-        root3.reflectivity = nx.NXentry()
-        if 'data' in root1.reflectivity.keys() and 'data' in root2.reflectivity.key():
-            q1 = root1.reflectivity.data.Q.nxdata
-            r1 = root1.reflectivity.data.R.nxdata
-            dr1 = root1.reflectivity.data.R_errors.nxdata
-            q2 = root2.reflectivity.data.Q.nxdata
-            r2 = root2.reflectivity.data.R.nxdata
-            dr2 = root2.reflectivity.data.R_errors.nxdata
-            q3 = np.append(q1, q2)
-            r3 = np.append(r1, r2)
-            dr3 = np.append(dr1, dr2)
-            indexes = np.argsort(q3)
-            q3 = q3[indexes]
-            r3 = r3[indexes]
-            dr3 = dr3[indexes]
-            data = nx.NXdata(nx.NXfield(r3, name='R'),
-                             axes=[nx.NXfield(q3,name='Q', attrs={"units": r'$\AA^{-1}$'})],
-                             errors=dr3)
-            root3.reflectivity.data = data
-            root3.reflectivity.attrs['default'] = 'data'
-            root3.attrs['default'] = 'reflectivity'
-        if 'data_corr' in root1.reflectivity.keys() and 'data_corr' in root2.reflectivity.key():
-            q1 = root1.reflectivity.data_corr.Q.nxdata
-            r1 = root1.reflectivity.data_corr.R_corr.nxdata
-            dr1 = root1.reflectivity.data_corr.R_corr_errors.nxdata
-            q2 = root2.reflectivity.data_corr.Q.nxdata
-            r2 = root2.reflectivity.data_corr.R_corr.nxdata
-            dr2 = root2.reflectivity.data_corr.R_corr_errors.nxdata
-            q3 = np.append(q1, q2)
-            r3 = np.append(r1, r2)
-            dr3 = np.append(dr1, dr2)
-            indexes = np.argsort(q3)
-            q3 = q3[indexes]
-            r3 = r3[indexes]
-            dr3 = dr3[indexes]
-            data = nx.NXdata(nx.NXfield(r3, name='R_corr'),
-                             axes=[nx.NXfield(q3, name='Q', attrs={"units": r'$\AA^{-1}$'})],
-                             errors=dr3)
-            root3.reflectivity.data_corr = data
-            root3.reflectivity.attrs['default'] = 'data'
-            root3.attrs['default'] = 'reflectivity'
-            root3.save(outputFile)
+# @nxlib.rxtreatment_function(output_file=True)
+def concatenate(outputFile: str, fileList: list) -> str:
+    # root1 = nx.nxload(file1, mmode='r+')
+    # root2 = nx.nxload(file2, mmode='r+')
+    root_concat = nx.NXroot()
+    root_concat.attrs['NX_class'] = b'NXroot'
+    root_concat.reflectivity = nx.NXentry()
+
+    q_concat = []
+    r_concat = []
+    dr_concat = []
+
+    q_fp = []
+    r_fp = []
+    dr_fp = []
+
+    for file in fileList:
+        root = nx.nxload(file, mode='r')
+        if 'reflectivity' in root.keys() and 'reflectivity':
+            if 'data' in root.reflectivity.keys():
+                q_concat.append(root.reflectivity.data.Q.nxdata)
+                r_concat.append(root.reflectivity.data.R.nxdata)
+                dr_concat.append(root.reflectivity.data.R_errors.nxdata)
+            if 'data_corr' in root.keys():
+                q_fp.append(root.reflectivity.data_corr.Q.nxdata)
+                r_fp.append(root.reflectivity.data_corr.R_corr.nxdata)
+                dr_fp.append(root.reflectivity.data_corr.R_corr_errors.nxdata)
+
+    q_concat = np.array(q_concat).flatten()
+    r_concat = np.array(r_concat).flatten()
+    dr_concat = np.array(dr_concat).flatten()
+    # sort arrays
+    indexes = np.argsort(q_concat)
+    q_concat = q_concat[indexes]
+    r_concat = r_concat[indexes]
+    dr_concat = dr_concat[indexes]
+    # remove nan
+    indexes = ~np.isnan(r_concat)
+    q_concat = q_concat[indexes]
+    r_concat = r_concat[indexes]
+    dr_concat = dr_concat[indexes]
+    # remove negative value
+    indexes = np.nonzero(r_concat >= 0)
+    q_concat = q_concat[indexes]
+    r_concat = r_concat[indexes]
+    dr_concat = dr_concat[indexes]
+    # footprint corrected reflectivity
+    q_fp = np.array(q_fp).flatten()
+    r_fp = np.array(r_fp).flatten()
+    dr_fp = np.array(dr_fp).flatten()
+    indexes = np.argsort(q_fp)
+    q_fp = q_fp[indexes]
+    r_fp = r_fp[indexes]
+    dr_fp = dr_fp[indexes]
+    # remove nan
+    indexes = ~np.isnan(r_fp)
+    q_fp = q_fp[indexes]
+    r_fp = r_fp[indexes]
+    dr_fp = dr_fp[indexes]
+
+    data = nx.NXdata(nx.NXfield(r_concat, name='R'),
+                     axes=[nx.NXfield(q_concat, name='Q', attrs={"units": r'$\AA^{-1}$'})],
+                     errors=dr_concat)
+    root_concat.reflectivity.data = data
+    root_concat.reflectivity.attrs['default'] = 'data'
+    root_concat.attrs['default'] = 'reflectivity'
+
+    data = nx.NXdata(nx.NXfield(r_fp, name='R_corr'),
+                     axes=[nx.NXfield(q_fp, name='Q', attrs={"units": r'$\AA^{-1}$'})],
+                     errors=dr_fp)
+    root_concat.reflectivity.data_corr = data
+    root_concat.raw_data = nx.NXentry()
+    root_concat.raw_data.sample = root.raw_data.sample
+    root_concat.raw_data.instrument = root.raw_data.instrument
+
+    root_concat.save(outputFile, mode='w')
 
 
 

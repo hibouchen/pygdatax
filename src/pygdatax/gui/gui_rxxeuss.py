@@ -1015,7 +1015,7 @@ class NexusRxTreeWidget(qt.QWidget):
         :param silx.gui.hdf5.Hdf5ContextMenuEvent event: Event
             containing expected information to populate the context menu
         """
-        selectedObjects = event.source().selectedH5Nodes(ignoreBrokenLinks=False)
+        selectedObjects = list(event.source().selectedH5Nodes(ignoreBrokenLinks=False))  # that's an iterator
         menu = event.menu()
 
         if not menu.isEmpty():
@@ -1023,8 +1023,12 @@ class NexusRxTreeWidget(qt.QWidget):
 
         all_files = True
         # check if all items are h5py files
+        n_objecst = 0
+        file_list = []
         for obj in selectedObjects:
+            n_objecst += 1
             h5 = obj.h5py_object
+            file_list.append(h5.filename)
             if not silx.io.is_file(h5):
                 all_files = False
             # if silx.io.is_file(h5):
@@ -1034,18 +1038,19 @@ class NexusRxTreeWidget(qt.QWidget):
             #     action = qt.QAction("Synchronize %s" % obj.local_filename, event.source())
             #     action.triggered.connect(lambda: self._synchronizeH5pyObject(h5))
             #     menu.addAction(action)
-        if all_files and len(selectedObjects) > 1:
+        if all_files and n_objecst > 1:
             action = qt.QAction("Concatenate files", event.source())
             action.setIcon(getQIcon('concat.ico'))
-            action.triggered.connect(lambda: self._concat(obj))
+            action.triggered.connect(lambda: self._concat(file_list))
             menu.addAction(action)
         else:
             for obj in selectedObjects:
                 h5 = obj.h5py_object
+                print(obj)
                 if is_valid_nxdata(h5):
                     action = qt.QAction("Delete %s" % h5.name, event.source())
                     action.setIcon(icons.getQIcon("remove"))
-                    action.triggered.connect(lambda: self._deleteDataset(self.getSelectedFiles()))
+                    action.triggered.connect(lambda: self._deleteDataset(obj))
                     menu.addAction(action)
 
     def on_tree_selection(self):
@@ -1106,9 +1111,17 @@ class NexusRxTreeWidget(qt.QWidget):
         else:
             print('canceled operation')
 
-    def _concat(self, h5files):
-        firstname = h5files[0].filename
-        name, done = qt.QInputDialog.getText(self, 'Concatenate files', 'new file name:', qt.QLineEdit.Normal, basename)
+    def _concat(self, fileList):
+        # firstname = h5files[0].filename
+        directory = os.path.dirname(fileList[0])
+        # name, done = qt.QInputDialog.getText(self, 'Concatenate files', 'new file name:', qt.QLineEdit.Normal, basename)
+        name, _ = qt.QFileDialog.getSaveFileName(None, 'Save concatenated file', directory, 'Nexus files (*.nxs)',
+                                              options=qt.QFileDialog.DontUseNativeDialog)
+        if name:
+            xeussrx.concatenate(name, fileList)
+            model = self.treeview.findHdf5TreeModel()
+            model.insertFile(name)
+        return
 
 
 class XeussRxMainWindow(qt.QMainWindow):
@@ -1216,12 +1229,16 @@ class XeussRxMainWindow(qt.QMainWindow):
                 # h5file.close()
                 for line in script.splitlines():
                     cmd = 'xeussrx.' + line.replace('root', '\'' + filename.replace('\\', '/') + '\'')
-                    # try:
-                    print(cmd)
-                    eval(cmd)
+                    try:
+                        print(cmd)
+                        eval(cmd)
                         # self.treeWidget._synchronizeH5pyObject(h5file)
+                    except (ValueError, TypeError) as error:
+                        print('command failed : %s ' % error)
+                    except nx.NeXusError as error:
+                        print(('Nexus error : %s') % error)
 
-                    # except:
+                    # else:
                     #     print('command : ' + cmd + 'not performed on:' + filename)
         self.treeWidget._refreshSelected()
         qt.QApplication.restoreOverrideCursor()
@@ -1272,6 +1289,8 @@ if __name__ == '__main__':
     w.edfWidget.directoryLineEdit.setText('/home/achennev/Documents/collab lay theng/2020-02-18-LT/SiP2_pos1')
     model = w.treeWidget.treeview.findHdf5TreeModel()
     model.insertFile('/home/achennev/Documents/collab lay theng/2020-02-18-LT/SiP2_pos1.nxs')
+    model.insertFile('/home/achennev/Documents/collab lay theng/2020-02-18-LT/SiP2_pos2.nxs')
+    model.insertFile('/home/achennev/Documents/collab lay theng/2020-02-18-LT/SiP2_merged.nxs')
     #
     # model = w._treeview.model()
     # model.insertFile('/home/achennev/Bureau/PIL pour tiago/2020-10-22-TOC/2020-10-22-TOC_0_52473.nxs')
