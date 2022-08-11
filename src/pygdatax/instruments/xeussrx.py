@@ -426,8 +426,8 @@ def bin_q_offspecular(root: nx.NXroot, qx_bins: int = 1000, qz_bins: int = 200) 
 
 
 @nxlib.rxtreatment_function
-def offspecular_q_map(root: object) -> None:
-    ##### old version requireing previious angular off specular  map
+def offspecular_q_map(root: nx.NXroot) -> None:
+    # old version requireing previious angular off specular  map
     # if 'off_specular' not in root.keys():
     #     print('angular off specular map needs to be calculated first')
     #     return
