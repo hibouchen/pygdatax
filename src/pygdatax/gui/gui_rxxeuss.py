@@ -421,6 +421,7 @@ class EdfRxTreatmentWidget(qt.QWidget):
 
         return params
 
+
 # TODO: display stack with roi at the good position
 class EdfViewerRX(gui.DataView):
 
