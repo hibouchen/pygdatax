@@ -112,7 +112,7 @@ def build_nexus_from_edf(filename):
     entry = nx.NXentry()
     entry.attrs['default'] = 'data'
     entry.attrs['version'] = '1.0'
-    entry.title = nx.NXfield(value=header['title'])
+    entry.title = nx.NXfield(value=header['Comment'])
     entry.run = nx.NXfield(value=header['run'])
     entry.definition = nx.NXfield(definition='NXsas')
     # entry.date=nx.NXfield(date=)
@@ -208,18 +208,18 @@ def build_nexus_from_edf(filename):
     return root
 
 def build_rxnexus_from_edf(fileList, directBeamFile, outputFile,
-                           offset=0, length=20):
+                           offset=0, length=20, chi=0):
     fileObj = fabio.open(fileList[0])
     header = fileObj.header
     root = nx.NXroot()
     root.attrs['default'] = 'raw_data'
     root.attrs['NX_class'] = b'NXroot'
     entry = nx.NXentry()
-    entry.title = nx.NXfield(value=header['title'])
+    entry.title = nx.NXfield(value=header['Comment'])
     entry.run = nx.NXfield(value=header['run'])
     entry.attrs['default'] = 'data'
     entry.attrs['version'] = '1.0'
-    entry.title = nx.NXfield(value=header['title'])
+    entry.title = nx.NXfield(value=header['Comment'])
     entry.run = nx.NXfield(value=header['run'])
     entry.definition = nx.NXfield(definition='RX_Xeuss')
     # building instrument
@@ -236,8 +236,8 @@ def build_rxnexus_from_edf(fileList, directBeamFile, outputFile,
                                  s1top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
                                  s1hl=nx.NXfield(float(header['s1hl']), attrs={'units': 'mm'}),
                                  s1hr=nx.NXfield(float(header['s1hr']), attrs={'units': 'mm'}),
-                                 s2bot=nx.NXfield(float(header['s1bot']), attrs={'units': 'mm'}),
-                                 s2top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
+                                 s2bot=nx.NXfield(float(header['s2bot']), attrs={'units': 'mm'}),
+                                 s2top=nx.NXfield(float(header['s2top']), attrs={'units': 'mm'}),
                                  s2hl=nx.NXfield(float(header['s2hl']), attrs={'units': 'mm'}),
                                  s2hr=nx.NXfield(float(header['s2hr']), attrs={'units': 'mm'}))
     # instrument/detector
@@ -286,7 +286,8 @@ def build_rxnexus_from_edf(fileList, directBeamFile, outputFile,
                          temperature=nx.NXfield(float(header['Temperature']), attrs={'units': '°C'}),
                          count_time=nx.NXfield(np.zeros(len(fileList)), attrs={'units': 's'}),
                          description=header['Comment'],
-                         offset=nx.NXfield(float(offset), attrs={'units': 'deg'})
+                         offset=nx.NXfield(float(offset), attrs={'units': 'deg'}),
+                         chi=nx.NXfield(chi, attrs={'units': 'deg'})
                          )
     entry.insert(sample)
     nFile = len(fileList)
@@ -312,6 +313,7 @@ def build_rxnexus_from_edf(fileList, directBeamFile, outputFile,
     db_entry.y0 = nx.NXfield(float(header['Center_2']), attrs={'units': 'pixel'})
     db_entry.roi_width = nx.NXfield(20, attrs={'units': 'pixel'})
     db_entry.roi_height = nx.NXfield(10, attrs={'units': 'pixel'})
+    db_entry.attrs['default'] = 'data'
     entry.direct_beam = db_entry
 
 
@@ -585,7 +587,7 @@ def get_processed_entry_key(root, function):
     return out_key
 
 
-def loadfile(file, mode='rw'):
+def loadfile(file, mode='r+'):
     name, extension = os.path.splitext(file)
     if extension == '.edf':
         build_nexus_from_edf(file)

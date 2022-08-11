@@ -1,10 +1,13 @@
-import numpy as np
-from pygdatax import nxlib
-from pygdatax import flib
+import os.path
+
 import nexusformat.nexus as nx
+import numpy as np
+from lmfit.model import Model
 from scipy import ndimage
 from scipy.special import erf
-from lmfit.model import Model, fit_report
+from pygdatax import flib
+from pygdatax import nxlib
+from silx.image.bilinear import BilinearImage
 
 @nxlib.rxtreatment_function
 def set_roi(root: nx.NXroot, roi_width: int = 20, roi_height: int = 10) -> None:
@@ -70,6 +73,19 @@ def set_offset(root: nx.NXroot, offset: float = None) -> None:
     if offset is not None:
         root.raw_data.sample.offset = offset
 
+@nxlib.rxtreatment_function
+def set_chi(root: nx.NXroot, chi: float = None) -> None:
+    """
+    Chi angle in deg
+    Args:
+        root: NXroot
+        chi: angle between vertical detector axis and the sample normal in deg
+
+    Returns:
+
+    """
+    root.raw_data.sample.chi = chi
+
 
 @nxlib.rxtreatment_function
 def find_center(root, roi=None):
@@ -78,7 +94,7 @@ def find_center(root, roi=None):
         y0 = root.raw_data.direct_beam.y0.nxdata
         w = root.raw_data.direct_beam.roi_width.nxdata
         h = root.raw_data.direct_beam.roi_height.nxdata
-        roi = flib.get_roi(x0, y0, w, h)
+        roi = flib.get_roi(x0, y0, w, h, 0, 0)
     cropM = flib.crop_image(root.raw_data.direct_beam.data.data.nxdata, roi)
     centerCrop = ndimage.measurements.center_of_mass(cropM, index='int')
     center = [centerCrop[1] + roi[0], centerCrop[0] + roi[1]]
@@ -94,7 +110,7 @@ def set_distance(root, distance=None):
 
 
 @nxlib.rxtreatment_function
-def compute_ref(root):
+def compute_ref(root: nx.NXroot) -> None:
     omega = root.raw_data.sample.om.nxdata
     count_time = root.raw_data.sample.count_time.nxdata
     theta = omega-root.raw_data.sample.offset.nxdata
@@ -111,9 +127,13 @@ def compute_ref(root):
     y0 = root.raw_data.direct_beam.y0.nxdata
     roi_width = root.raw_data.direct_beam.roi_width.nxdata
     roi_height = root.raw_data.direct_beam.roi_height.nxdata
+    if 'chi' in root.raw_data.sample:
+        chi = root.raw_data.sample.chi.nxdata
+    else:
+        chi = 0
     # d = root.raw_data.image_stack.data.nxdata
     sumEB = flib.sumSpec(root.raw_data.direct_beam.data.data.nxdata, 0, distance, x0, y0,
-                         roi_width, roi_height, pixelSize=0.172)
+                         roi_width, roi_height, pixelSize=0.172, chi=chi)
     sumEB /= root.raw_data.direct_beam.count_time.nxdata
     root.raw_data.direct_beam.flux = nx.NXfield(sumEB, attrs={'units': r's$^{-1}$'})
     # with root.raw_data.image_stack.data as slab:
@@ -133,18 +153,18 @@ def compute_ref(root):
             specPosX[i] = np.nan
             specPosY[i] = np.nan
         else:
-            d = root.raw_data.image_stack.data[i, :, :]
+            d = root.raw_data.image_stack.data[i, :, :].nxdata
             count[i] = flib.sumSpec(d, theta[i], distance, x0, y0,
-                                    roi_width, roi_height, pixelSize=0.172)
+                                    roi_width, roi_height, pixelSize=0.172,chi=chi)
             # correction by solid angle
             count[i] /= np.cos(2*np.deg2rad(theta[i]))**3
             # find specular position
             specPosX[i], specPosY[i] = flib.getSpecularPostion(d, x0, y0, roi_width, roi_height, theta[i],
-                                                               distance, pixelSize=0.172, extraHeight=60, extraWidth=60)
+                                                               distance, pixelSize=0.172, extraHeight=60, extraWidth=60,
+                                                               chi=chi)
 
-    ref = nx.NXentry()
     # specular data
-    ref.data = nx.NXdata()
+    data = nx.NXdata()
     r = count / sumEB / root.raw_data.sample.count_time.nxdata
     # removing nan
     # index = ~np.isnan(count)
@@ -154,10 +174,9 @@ def compute_ref(root):
     # specPosY = specPosY[index]
     # count = count[index]
     # omega = omega[index]
-    ref.data.nxsignal = nx.NXfield(r, name='R')
-    ref.data.nxerrors = r / np.sqrt(count)
-    ref.data.nxaxes = [nx.NXfield(q, name='Q', attrs={'units': r'$\AA^{-1}$'})]
-    ref.attrs['default'] = 'data'
+    data.nxsignal = nx.NXfield(r, name='R')
+    data.nxerrors = r / np.sqrt(count)
+    data.nxaxes = [nx.NXfield(q, name='Q', attrs={'units': r'$\AA^{-1}$'})]
     # specular postion
     # remove nan
     index = ~np.isnan(r / np.sqrt(count))
@@ -167,17 +186,46 @@ def compute_ref(root):
 
     specular_position.nxaxes = [nx.NXfield(omega[index], name='omega', attrs={'units': 'deg'})]
     specular_position.specPosX = nx.NXfield(x0-specPosX[index], name='specPosX')
-    ref.specular_position = specular_position
 
     if 'reflectivity' in root.keys():
-        del root['reflectivity']
-    root.reflectivity = ref
-    root.attrs['default'] = 'reflectivity'
+        if 'specular_position' in root.reflectivity.keys():
+            del root['reflectivity/specular_position']
+            root.reflectivity.specular_position = specular_position
+        if 'data' in root.reflectivity.keys():
+            del root['reflectivity/data']
+            root.reflectivity.data = data
+
+        if 'data_corr' in root.reflectivity.keys():
+            del root['reflectivity/data_corr']
+    else:
+        ref = nx.NXentry()
+        ref.data = data
+        ref.attrs['default'] = 'data'
+        ref.specular_position = specular_position
+        root.reflectivity = ref
+        root.attrs['default'] = 'reflectivity'
     return
+
+@nxlib.rxtreatment_function
+def cut(root: nx.NXroot, xmin: float = None, xmax: float = None) -> None:
+    if 'reflectivity' in root.keys():
+        if 'data' in root.reflectivity.keys():
+            q = root.reflectivity.data.Q.nxdata
+            r = root.reflectivity.data.R.nxdata
+            dr = root.reflectivity.data.R_errors.nxdata
+            index1 = np.nonzero(q >= xmin)
+            index2 = np.nonzero(q <= xmax)
+            index = np.intersect1d(index1, index2)
+            data = nx.NXdata(nx.NXfield(r[index], name='R'), axes=[nx.NXfield(q[index], name='Q', attrs={'units': r'$\AA^{-1}$'})],
+                             errors=dr[index])
+            del root['reflectivity/data']
+            root.reflectivity.data = data
+        if 'data_corr' in root.reflectivity.keys():
+            pass
 
 
 @nxlib.rxtreatment_function
-def autoset_roi(root):
+def autoset_roi(root: nx.NXroot) -> None:
     m = root.raw_data.direct_beam.data.data.nxdata
     x0 = root.raw_data.direct_beam.x0.nxdata
     y0 = root.raw_data.direct_beam.y0.nxdata
@@ -212,8 +260,9 @@ def autoset_roi(root):
     root.raw_data.direct_beam.roi_height = int(np.abs(15*fitParams['sigy'].value))
 
 
+# FIXME: take into acount chi angle for integration
 @nxlib.rxtreatment_function
-def off_specular_map(root: nx.NXroot) -> None:
+def offspecular_angular_map(root: nx.NXroot) -> None:
     """
     compute the off specular data
     Args:
@@ -224,112 +273,225 @@ def off_specular_map(root: nx.NXroot) -> None:
     """
     nPoints = len(root.raw_data.sample.om.nxdata)
     imageShape = root.raw_data.direct_beam.data.data.nxdata.shape
-    offMap = np.empty((imageShape[0], nPoints))
-    # stack = root.raw_data.image_stack.data.nxdata
     x0 = root.raw_data.direct_beam.x0.nxdata
     y0 = root.raw_data.direct_beam.y0.nxdata
     roi_width = root.raw_data.direct_beam.roi_width.nxdata
     distance = root.raw_data.instrument.detector.distance.nxdata
-    alphai = root.raw_data.sample.om.nxdata - root.raw_data.sample.offset.nxdata
-    alphaf = np.arctan((y0-np.arange(imageShape[0]))*0.172/distance)/2*180/np.pi
-    roi = [x0-roi_width/2, 0, x0+roi_width/2, imageShape[0]]
-    for i in range(nPoints):
-        d = root.raw_data.image_stack.data[i, :, :]
-        cropM = flib.crop_image(d.nxdata, roi)
-        offMap[:, i] = np.sum(cropM, axis=1) / root.raw_data.sample.count_time.nxdata[i]
-    # q = np.sin(np.deg2rad(alphai+alphaf))*4*np.pi/1.542
-    offData = nx.NXdata()
-    offData.nxsignal = nx.NXfield(offMap, name='data')
-    offData.nxaxes = [nx.NXfield(alphaf, name='alpha_f', attrs={'units': 'deg'}),
-                      nx.NXfield(alphai, name='alpha_i', attrs={'units': 'deg'})
-                      ]
-    offData.attrs['interpretation'] = "image"
+    pixel_size = root.raw_data.instrument.detector.x_pixel_size.nxdata
 
-    entry = nx.NXentry()
-    entry.attrs['default'] = 'data'
-    entry.data = offData
+    if 'chi' in root.raw_data.sample:
+        chi = root.raw_data.sample.chi.nxdata
+    else:
+        chi = 0
+
+    alphai = root.raw_data.sample.om.nxdata - root.raw_data.sample.offset.nxdata
+    yGrid, xGrid = np.indices(imageShape)
+    rGrid = np.sqrt((y0-yGrid)**2+(xGrid-x0)**2) * pixel_size
+    # profile start point
+    endPt = [0, x0 - np.tan(np.deg2rad(chi))*y0]
+    startPt = [imageShape[0], x0 + np.tan(np.deg2rad(chi))*(imageShape[0]-y0)]
+    profileData = []
+    profileAlphai = []
+    profileAlphaf_alphai = []
+
+    for i in range(nPoints):
+        # roi = [x0 - roi_width / 2 + h_disp[i], 0, x0 + roi_width / 2 + h_disp[i], imageShape[0]]
+        # d = root.raw_data.image_stack.data[i, :, :]
+        bilinear = BilinearImage(root.raw_data.image_stack.data[i, :, :].nxdata / root.raw_data.sample.count_time.nxdata[i])
+        profileData.append(bilinear.profile_line((startPt[0] - 0.5, startPt[1] - 0.5),
+                                                 (endPt[0] - 0.5, endPt[1] - 0.5),
+                                                 roi_width,
+                                                 method='mean'))  # method can be mean or sum
+        profileAlphai.append(alphai[i] * np.ones_like(profileData[i]))  # method can be mean or sum
+        bilinear = BilinearImage(np.rad2deg(np.arctan(rGrid/distance))-2*alphai[i])
+        profileAlphaf_alphai.append(bilinear.profile_line((startPt[0] - 0.5, startPt[1] - 0.5),
+                                                          (endPt[0] - 0.5, endPt[1] - 0.5),
+                                                          roi_width,
+                                                          method='mean'))  # method can be mean or sum
+
+        # cropM = flib.crop_image(d.nxdata, roi)
+        # offMap[:, i] = np.sum(cropM, axis=1) / root.raw_data.sample.count_time.nxdata[i]
+        # offMap[:, i] = profile
+    offMap = np.array(profileData).flatten()
+    alphai = np.array(profileAlphai).flatten()
+    alphaf_alphai = np.array(profileAlphaf_alphai).flatten()
+    indexes = ~np.isnan(offMap)
+    offMap = offMap[indexes]
+    alphai = alphai[indexes]
+    alphaf_alphai = alphaf_alphai[indexes]
+    offData = nx.NXdata()
+    offData.nxsignal = nx.NXfield(offMap.flatten(), name='data')
+    offData.nxaxes = [nx.NXfield(alphaf_alphai.flatten(), name='alpha_f_minus_alpha_i', attrs={'units': 'deg'}),
+                      nx.NXfield(alphai.flatten(), name='alpha_i', attrs={'units': 'deg'})
+                      ]
+    # offData.ai = nx.NXfield(alphai)
+    # offData.af = nx.NXfield(alphaf_alphai)
     if 'off_specular' in root.keys():
-        del root['off_specular']
-    root.off_specular = entry
+        if 'data' in root.off_specular:
+            del root['off_specular/data']
+        root.off_specular.data = offData
+        root.off_specular.attrs['default'] = 'data'
+    else:
+        entry = nx.NXentry()
+        entry.attrs['default'] = 'data'
+        entry.data = offData
+        root.off_specular = entry
 
 
 @nxlib.rxtreatment_function
-def off_specular_map_bis(root: nx.NXroot) -> None:
+def bin_angular_offspecular(root: nx.NXroot, x_bins: int = 1000, y_bins: int = 200) -> None:
     """
-    compute the off specular data
-    Args:
-        root:
-
-    Returns:
-
-    """
-    nPoints = len(root.raw_data.sample.om.nxdata)
-    imageShape = root.raw_data.direct_beam.data.data.nxdata.shape
-    offMap = np.empty((imageShape[0], nPoints))
-    # stack = root.raw_data.image_stack.data.nxdata
-    x0 = root.raw_data.direct_beam.x0.nxdata
-    y0 = root.raw_data.direct_beam.y0.nxdata
-    roi_width = root.raw_data.direct_beam.roi_width.nxdata
-    distance = root.raw_data.instrument.detector.distance.nxdata
-    alphai = root.raw_data.sample.om.nxdata - root.raw_data.sample.offset.nxdata
-    alphaf = np.zeros(nPoints+imageShape[0])
-    alphaf = np.arctan((y0 - np.arange(imageShape[0])) * 0.172 / distance) / 2 * 180 / np.pi
-    roi = [x0 - roi_width / 2, 0, x0 + roi_width / 2, imageShape[0]]
-    for i in range(nPoints):
-        d = root.raw_data.image_stack.data[i, :, :]
-        cropM = flib.crop_image(d.nxdata, roi)
-        offMap[:, i] = np.sum(cropM, axis=1) / root.raw_data.sample.count_time.nxdata[i]
-    # q = np.sin(np.deg2rad(alphai+alphaf))*4*np.pi/1.542
-    offData = nx.NXdata()
-    offData.nxsignal = nx.NXfield(offMap, name='data')
-    offData.nxaxes = [nx.NXfield(alphaf, name='alpha_f', attrs={'units': 'deg'}),
-                      nx.NXfield(alphai, name='alpha_i', attrs={'units': 'deg'})
-                      ]
-    offData.attrs['interpretation'] = "image"
-
-    entry = nx.NXentry()
-    entry.attrs['default'] = 'data'
-    entry.data = offData
-    if 'off_specular' in root.keys():
-        del root['off_specular']
-    root.off_specular = entry
-
-
-@nxlib.rxtreatment_function
-def remap_offspecular(root: nx.NXroot, qx_bins: int = 500, qz_bins: int = 500) -> None:
-    """
-    remap the angular off specualr map to qx, qz off specular map and store it with the off_specular entry
+    bin the angular off specualr map to a (x_bins, y_bins) 2D array for easier represention and store it with the off_specular/data_binned entry
     Args:
         root: NXroot
         qx_bins: number of bins for qx
         qz_bins: number of bins for qz
     """
     if 'off_specular' not in root.keys():
-        off_specular_map(root.file_name)
-    wavelength = root.raw_data.instrument.source.incident_wavelength.nxdata
+        print("no off specular data found")
+        return
+    else:
+        if 'data' not in root.off_specular:
+            print("no off specular data found")
+            return
+
     data = root.off_specular.data.data.nxdata
-    alphai = np.deg2rad(root.off_specular.data.alpha_i.nxdata)
-    alphaf = np.deg2rad(root.off_specular.data.alpha_f.nxdata)
-    alphaiGrid, alphafGrid = np.meshgrid(alphai, alphaf)
-    qz = 2*np.pi / wavelength * (np.sin(alphaiGrid) + np.sin(alphafGrid))
-    qx = 2*np.pi / wavelength * (np.cos(alphafGrid) - np.cos(alphaiGrid))
-    count, b, c = np.histogram2d(qx.flatten(), qz.flatten(), (qx_bins, qz_bins))
+    alphai = root.off_specular.data.alpha_i.nxdata
+    alphaf_alphai = root.off_specular.data.alpha_f_minus_alpha_i.nxdata
+    alphi_edges = np.histogram_bin_edges(alphai, bins=y_bins)
+    alphf_edges = np.histogram_bin_edges(alphaf_alphai, bins=x_bins)
+
+    count, b, c = np.histogram2d(alphai, alphaf_alphai, (alphi_edges, alphf_edges))
     count1 = np.maximum(1, count)
-    bins_qx = (b[1:] + b[:-1]) / 2.0
-    bins_qz = (c[1:] + c[:-1]) / 2.0
-    sum_, b, c = np.histogram2d(qx.flatten(), qz.flatten(), (qx_bins, qz_bins),
-                                weights=data.flatten())
+    bins_azim = b[1:]
+    x = (b[1:] + b[:-1]) / 2.0
+    # bins_deg = c[1:]
+    y = (c[1:] + c[:-1]) / 2.0
+    sum_, b, c = np.histogram2d(alphai, alphaf_alphai, (alphi_edges, alphf_edges),
+                                weights=data)
     i = sum_ / count1
     i[count == 0] = -1
-    if 'data_Q' in root.off_specular:
-        del root['off_specular/data_Q']
-    root.off_specular.data_Q = nx.NXdata(signal=i, name='data',
-                                         axes=(nx.NXfield(bins_qx, name='Qx'),
-                                               nx.NXfield(bins_qz, name='Qz')))
+    i_masked = np.ma.masked_less(i, 0, copy=True)
+    i = sum_ / count1
+    i[count == 0] = -1
+    if 'data_binned' in root.off_specular:
+        del root['off_specular/data_binned']
+    root.off_specular.data_binned = nx.NXdata(signal=i, name='data',
+                                              axes=(nx.NXfield(x, name='alpha_i'),
+                                                    nx.NXfield(y, name='alpha_f_minus_alpha_i'))
+                                              )
+
+@nxlib.rxtreatment_function
+def bin_q_offspecular(root: nx.NXroot, qx_bins: int = 1000, qz_bins: int = 200) -> None:
+    """
+    bin the angular off specualr map to a (x_bins, y_bins) 2D array for easier represention and store it with the off_specular/data_binned entry
+    Args:
+        root: NXroot
+        qx_bins: number of bins for qx
+        qz_bins: number of bins for qz
+    """
+    if 'off_specular' not in root.keys():
+        print("no off specular data found")
+        return
+    else:
+        if 'data_Q' not in root.off_specular:
+            print("no off specular data found")
+            return
+
+    data = root.off_specular.data_Q.data.nxdata
+    qx = root.off_specular.data_Q.Qx.nxdata
+    qz = root.off_specular.data_Q.Qz.nxdata
+    qx_edges = np.histogram_bin_edges(qx, bins=qx_bins)
+    qz_edges = np.histogram_bin_edges(qz, bins=qz_bins)
+
+    count, b, c = np.histogram2d(qx, qz, (qx_edges, qz_edges))
+    count1 = np.maximum(1, count)
+    bins_azim = b[1:]
+    x = (b[1:] + b[:-1]) / 2.0
+    # bins_deg = c[1:]
+    y = (c[1:] + c[:-1]) / 2.0
+    sum_, b, c = np.histogram2d(qx, qz, (qx_edges, qz_edges),
+                                weights=data)
+    i = sum_ / count1
+    i[count == 0] = -1
+    i_masked = np.ma.masked_less(i, 0, copy=True)
+    i = sum_ / count1
+    i[count == 0] = -1
+    if 'data_Q_binned' in root.off_specular:
+        del root['off_specular/data_Q_binned']
+    root.off_specular.data_Q_binned = nx.NXdata(signal=i, name='data',
+                                                axes=(nx.NXfield(y, name='Qz'),
+                                                      nx.NXfield(x, name='Qx'))
+                                                )
 
 
 @nxlib.rxtreatment_function
-def footprint_correction(root, length=None, width=None, beam_profile='uniform'):
+def offspecular_q_map(root: object) -> None:
+    ##### old version requireing previious angular off specular  map
+    # if 'off_specular' not in root.keys():
+    #     print('angular off specular map needs to be calculated first')
+    #     return
+    # data = root.off_specular.data.data.nxdata
+    # alphai = np.deg2rad(root.off_specular.data.alpha_i.nxdata)
+    # alphaf = np.deg2rad(root.off_specular.data.alpha_f_minus_alpha_i.nxdata + alphai)
+    # wavelentgh = root.raw_data.instrument.source.incident_wavelength.nxdata
+    # qx = 2 * np.pi/wavelentgh*(np.cos(alphaf)-np.cos(alphai))
+    # qz = 2 * np.pi/wavelentgh*(np.sin(alphaf)+np.sin(alphai))
+    # data = root.off_specular.data.data.nxdata
+    # if 'data_Q' in root['off_specular']:
+    #     del root['off_specular/data_Q']
+    # data = nx.NXdata(data, [qx, qz])
+    # root.off_specular.data_Q = data
+
+    nPoints = len(root.raw_data.sample.om.nxdata)
+    imageShape = root.raw_data.direct_beam.data.data.nxdata.shape
+    # offMap = np.empty((imageShape[0], nPoints))
+    # stack = root.raw_data.image_stack.data.nxdata
+    x0 = root.raw_data.direct_beam.x0.nxdata
+    y0 = root.raw_data.direct_beam.y0.nxdata
+    roi_width = root.raw_data.direct_beam.roi_width.nxdata
+    distance = root.raw_data.instrument.detector.distance.nxdata
+    wavelength = root.raw_data.instrument.source.incident_wavelength
+    omGrid, yGrid = np.meshgrid(root.raw_data.sample.om.nxdata, np.arange(imageShape[0]))
+    alphaiGrid = np.deg2rad(omGrid - root.raw_data.sample.offset.nxdata)
+    alphafGrid = np.deg2rad(np.arctan((y0 - yGrid) * 0.172 / distance) * 180 / np.pi) - alphaiGrid
+    qxGrid = 2 * np.pi / wavelength * (np.cos(alphafGrid)-np.cos(alphaiGrid))
+    qzGrid = 2 * np.pi / wavelength * (np.sin(alphafGrid)+np.sin(alphaiGrid))
+    roi = [x0 - roi_width / 2, 0, x0 + roi_width / 2, imageShape[0]]
+    offMap = np.empty_like(alphaiGrid)
+    for i in range(nPoints):
+        d = root.raw_data.image_stack.data[i, :, :]
+        cropM = flib.crop_image(d.nxdata, roi)
+        offMap[:, i] = np.sum(cropM, axis=1) / root.raw_data.sample.count_time.nxdata[i]
+    # q = np.sin(np.deg2rad(alphai+alphaf))*4*np.pi/1.542
+
+    offData = nx.NXdata()
+    offData.nxsignal = nx.NXfield(offMap.flatten(), name='data')
+    offData.nxaxes = [nx.NXfield(qxGrid.flatten(), name='Qx', attrs={'units': r'$\AA^{-1}$'}),
+                      nx.NXfield(qzGrid.flatten(), name='Qz', attrs={'units': r'$\AA^{-1}$'})
+                      ]
+    if 'off_specular' in root.keys():
+        if 'data_Q' in root['off_specular']:
+            del root['off_specular/data_Q']
+        root.off_specular.data_Q = offData
+        root.off_specular.attrs['default'] = 'data_Q'
+    else:
+        entry = nx.NXentry()
+        entry.attrs['default'] = 'data_Q'
+        entry.data_Q = offData
+        root.off_specular = entry
+
+
+@nxlib.rxtreatment_function
+def footprint_correction(root: nx.NXroot, length: float = None, width: float = None, beam_profile: str = 'uniform') -> None:
+    """
+    Correct the reflectivyty data by the
+    Args:
+        root: NXroot
+        length: sample length
+        width: beam width
+        beam_profile: 'uniform (default) or 'gaussian'
+    """
     if length is None:
         length = root.raw_data.sample.length.nxdata
     else:
@@ -345,13 +507,17 @@ def footprint_correction(root, length=None, width=None, beam_profile='uniform'):
         if beam_profile == 'uniform':
             fp = 1/np.sin(theta)*width/length
             fp[theta >= thetaf] = 1
-        elif beam_profile =='gaussian':
+        elif beam_profile == 'gaussian':
             fp = 1/erf(np.sin(theta)*length/2/(2**0.5*width))
+        else:
+            print('Wrong beam profile. It should be be uniform or gaussian')
+            return
         r_corr = root.reflectivity.data.nxsignal.nxdata * fp
         r_corr_error = root.reflectivity.data.nxerrors.nxdata * fp
         data_corr = nx.NXdata(signal=nx.NXfield(r_corr, name='R_corr'),
                               axes=root.reflectivity.data.nxaxes,
                               errors=r_corr_error)
+
         if 'data_corr' in root.reflectivity:
             del root['reflectivity/data_corr']
         root.reflectivity.data_corr = data_corr
@@ -392,7 +558,7 @@ def save_as_txt(root: nx.NXroot) -> None:
 
 
 @nxlib.rxtreatment_function
-def fit_distance_and_offset(root, fit_distance=True, fit_offset=True, om_range=[-np.inf, np.inf]):
+def fit_distance_and_offset(root: nx.NXroot, fit_distance: bool = True, fit_offset: bool = True, om_range: list = [-20, 20]) -> None:
     if 'reflectivity' not in root:
         return
 
@@ -414,7 +580,98 @@ def fit_distance_and_offset(root, fit_distance=True, fit_offset=True, om_range=[
     print(res.fit_report())
     # res.plot()
     root.raw_data.instrument.detector.distance = res.params['distance'].value
-    root.raw_data.sample.offset = res.params['offset']
+    root.raw_data.sample.offset = res.params['offset'].value
+    fitData = nx.NXdata(nx.NXfield(res.best_fit, name='specPosY', attrs={'units': 'deg'}),
+                        nx.NXfield(om[index], name='omega',attrs={'units': 'deg'}))
+    if 'fit_specular_position' in root.reflectivity:
+        del root['reflectivity/fit_specular_position']
+    root.reflectivity.fit_specular_position = fitData
+
+
+# @nxlib.rxtreatment_function(output_file=True)
+def concatenate(outputFile: str, fileList: list) -> str:
+    # root1 = nx.nxload(file1, mmode='r+')
+    # root2 = nx.nxload(file2, mmode='r+')
+    root_concat = nx.NXroot()
+    root_concat.attrs['NX_class'] = b'NXroot'
+    root_concat.reflectivity = nx.NXentry()
+
+    q_concat = []
+    r_concat = []
+    dr_concat = []
+
+    q_fp = []
+    r_fp = []
+    dr_fp = []
+
+    for file in fileList:
+        root = nx.nxload(file, mode='r')
+        with root.nxfile:
+            if 'reflectivity' in root.keys() and 'reflectivity':
+                if 'data' in root.reflectivity.keys():
+                    q_concat.append(root.reflectivity.data.Q.nxdata)
+                    r_concat.append(root.reflectivity.data.R.nxdata)
+                    dr_concat.append(root.reflectivity.data.R_errors.nxdata)
+                if 'data_corr' in root.keys():
+                    q_fp.append(root.reflectivity.data_corr.Q.nxdata)
+                    r_fp.append(root.reflectivity.data_corr.R_corr.nxdata)
+                    dr_fp.append(root.reflectivity.data_corr.R_corr_errors.nxdata)
+
+    q_concat = np.array(q_concat).flatten()
+    r_concat = np.array(r_concat).flatten()
+    dr_concat = np.array(dr_concat).flatten()
+    # sort arrays
+    indexes = np.argsort(q_concat)
+    q_concat = q_concat[indexes]
+    r_concat = r_concat[indexes]
+    dr_concat = dr_concat[indexes]
+    # remove nan
+    indexes = ~np.isnan(r_concat)
+    q_concat = q_concat[indexes]
+    r_concat = r_concat[indexes]
+    dr_concat = dr_concat[indexes]
+    # remove negative value
+    indexes = np.nonzero(r_concat >= 0)
+    q_concat = q_concat[indexes]
+    r_concat = r_concat[indexes]
+    dr_concat = dr_concat[indexes]
+    # footprint corrected reflectivity
+    q_fp = np.array(q_fp).flatten()
+    r_fp = np.array(r_fp).flatten()
+    dr_fp = np.array(dr_fp).flatten()
+    indexes = np.argsort(q_fp)
+    q_fp = q_fp[indexes]
+    r_fp = r_fp[indexes]
+    dr_fp = dr_fp[indexes]
+    # remove nan
+    indexes = ~np.isnan(r_fp)
+    q_fp = q_fp[indexes]
+    r_fp = r_fp[indexes]
+    dr_fp = dr_fp[indexes]
+
+    data = nx.NXdata(nx.NXfield(r_concat, name='R'),
+                     axes=[nx.NXfield(q_concat, name='Q', attrs={"units": r'$\AA^{-1}$'})],
+                     errors=dr_concat)
+    root_concat.reflectivity.data = data
+    root_concat.reflectivity.attrs['default'] = 'data'
+    root_concat.attrs['default'] = 'reflectivity'
+
+    data = nx.NXdata(nx.NXfield(r_fp, name='R_corr'),
+                     axes=[nx.NXfield(q_fp, name='Q', attrs={"units": r'$\AA^{-1}$'})],
+                     errors=dr_fp)
+    root_concat.reflectivity.data_corr = data
+    root_concat.raw_data = nx.NXentry()
+    root = nx.nxload(fileList[0], mode='r')
+    with root.nxfile:
+        root_concat.raw_data.sample = root.raw_data.sample
+        root_concat.raw_data.instrument = root.raw_data.instrument
+    if os.path.exists(outputFile):
+        os.remove(outputFile)
+    root_concat.save(outputFile, mode='w')
+    root_concat.close()
+
+
+
 
 
 def automatic_treatment(data_folder, distance=1216):
@@ -431,9 +688,7 @@ def automatic_treatment(data_folder, distance=1216):
 
 
 if __name__ == '__main__':
-    import os
     ########################################################################################
-    import matplotlib.pyplot as plt
     # folder = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH10_10_1_pos1'
     # # folder2 = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH10_10_1_pos2'
     # folder = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/wafer_nue_pos1'
@@ -465,5 +720,5 @@ if __name__ == '__main__':
     # folder = '/home/achennev/Bureau/PIL pour tiago/RX_tiago/9_11_2020/TH1_10_2000rpm_pos1'
     # folder = '/home/achennev/Documents/xeuss/Depot_Au_EchSOLEIL_pos2'
     # automatic_treatment(folder, distance=1214)
-    file1 = '/home/achennev/Documents/xeuss/Depot_Au_EchSOLEIL_pos1.nxs'
-    off_specular_map(file1)
+    file = '/home/achennev/Documents/collab lay theng/2020-02-18-LT/SiP2_pos1.nxs'
+    offspecular_angular_map(file)

@@ -831,6 +831,8 @@ class NexusTreeWidget(qt.QWidget):
         self.treeview.selectionModel().selectionChanged.connect(self.on_tree_selection)
 
     def load_files(self, files):
+        if type(files) is not list:
+            files = list(files)
         model = self.treeview.findHdf5TreeModel()
         model.clear()
         for file in files:
@@ -1065,7 +1067,7 @@ class NexusTreatmentWidget(qt.QWidget):
 class CommandTreatmentWidget(qt.QWidget):
     runClicked = qt.pyqtSignal(list)
 
-    def __init__(self, parent, module=None):
+    def __init__(self, parent, module=None, decorator='@nxlib.treatment_function'):
         super(CommandTreatmentWidget, self).__init__()
         self.run_btn = qt.QPushButton('run')
         self.runAll_btn = qt.QPushButton('run all')
@@ -1080,7 +1082,7 @@ class CommandTreatmentWidget(qt.QWidget):
         self.tabWidget.setMaximumHeight(500)
         self.tabWidget.tabCloseRequested.connect(self.closeTabs)
         if module is not None:
-            self.commandList = moduledescription.get_commandList(module)
+            self.commandList = moduledescription.get_commandList(module, decorator=decorator)
         else:
             self.commandList = []
         self.commandWidgetList = []
@@ -1327,7 +1329,6 @@ class DataView(PlotWindow):
         roisList = self.roiManager.getRois()
         if len(roisList)>1:
             self.roiManager.removeRoi(roisList[0])
-        roisList = self.roiManager.getRois()
         if roi.getName() == '':
             roi.setName('ROI %d' % len(self.roiManager.getRois()))
         # if isinstance(roi, LineMixIn):
@@ -1366,6 +1367,9 @@ class DataView(PlotWindow):
                     data = image.getData(copy=False)
                     center = center_of_mass(data[int(point[1]):int(point[1])+int(size[1]),int(point[0]):int(point[0])+int(size[0])])
                     roiCenter = CrossROI()
+                    # roiCenter.setSelectable(True)
+                    # roiCenter.setEditable(True)
+
                     absoluteCenter = [center[1]+int(point[0]), center[0]+int(point[1])]
                     roiCenter.setPosition(np.array(absoluteCenter))
                     label = 'beam center\n x0 : %.3f y0: %.3f' % (absoluteCenter[0], absoluteCenter[1])
@@ -1460,7 +1464,7 @@ class FunctionListWidget(qt.QWidget):
     runFunction = qt.pyqtSignal(str)
     stackFunction = qt.pyqtSignal(str)
 
-    def __init__(self, parent=None, module=None):
+    def __init__(self, parent=None, module=None, decorator='@nxlib.treatment_function'):
         super(FunctionListWidget, self).__init__(parent=parent)
         self.runButton = qt.QPushButton('run', parent=self)
         self.stackButton = qt.QPushButton('stack', parent=self)
@@ -1471,7 +1475,7 @@ class FunctionListWidget(qt.QWidget):
 
         if module is not None:
             self.module = module
-            self.comboBox.addItems(moduledescription.get_functionList(module))
+            self.comboBox.addItems(moduledescription.get_functionList(module, decorator=decorator))
         self.function_description = None
         self.tabWidget = qt.QTabWidget()
         # display function parameters
@@ -1506,8 +1510,11 @@ class FunctionListWidget(qt.QWidget):
         self.comboBox.currentIndexChanged.connect(self.currentFunctionChanged)
         self.runButton.clicked.connect(self.get_commandLine)
         self.stackButton.clicked.connect(self.stack_command)
+        self.comboBox.setCurrentIndex(1)
 
     def get_commandLine(self):
+        if self.function_description is None:
+            return
         nRow = self.formLayout.rowCount()
         kwarg = {}
         for i in range(nRow):
