@@ -16,6 +16,7 @@ src/pygdatax.egg-info/entry_points.txt
 src/pygdatax.egg-info/requires.txt
 src/pygdatax.egg-info/top_level.txt
 src/pygdatax/gui/__init__.py
+src/pygdatax/gui/customsilx.py
 src/pygdatax/gui/gui_log.py
 src/pygdatax/gui/gui_rxxeuss.py
 src/pygdatax/gui/gui_sans_llb.py
