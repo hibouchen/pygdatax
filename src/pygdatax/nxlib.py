@@ -236,8 +236,8 @@ def build_rxnexus_from_edf(fileList, directBeamFile, outputFile,
                                  s1top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
                                  s1hl=nx.NXfield(float(header['s1hl']), attrs={'units': 'mm'}),
                                  s1hr=nx.NXfield(float(header['s1hr']), attrs={'units': 'mm'}),
-                                 s2bot=nx.NXfield(float(header['s1bot']), attrs={'units': 'mm'}),
-                                 s2top=nx.NXfield(float(header['s1top']), attrs={'units': 'mm'}),
+                                 s2bot=nx.NXfield(float(header['s2bot']), attrs={'units': 'mm'}),
+                                 s2top=nx.NXfield(float(header['s2top']), attrs={'units': 'mm'}),
                                  s2hl=nx.NXfield(float(header['s2hl']), attrs={'units': 'mm'}),
                                  s2hr=nx.NXfield(float(header['s2hr']), attrs={'units': 'mm'}))
     # instrument/detector

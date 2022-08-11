@@ -1117,11 +1117,16 @@ class NexusRxTreeWidget(qt.QWidget):
         directory = os.path.dirname(fileList[0])
         # name, done = qt.QInputDialog.getText(self, 'Concatenate files', 'new file name:', qt.QLineEdit.Normal, basename)
         name, _ = qt.QFileDialog.getSaveFileName(None, 'Save concatenated file', directory, 'Nexus files (*.nxs)',
-                                              options=qt.QFileDialog.DontUseNativeDialog)
+                                                 options=qt.QFileDialog.DontUseNativeDialog)
         if name:
-            xeussrx.concatenate(name, fileList)
+            h5File = h5py.File(name)
             model = self.treeview.findHdf5TreeModel()
-            model.insertFile(name)
+            row = -1
+            if model.indexFromH5Object(h5File).isValid():
+                row = model.indexFromH5Object(h5File).row()
+                model.removeH5pyObject(h5File)
+            xeussrx.concatenate(name, fileList)
+            model.insertFile(name, row=row)
         return
 
 
@@ -1193,12 +1198,17 @@ class XeussRxMainWindow(qt.QMainWindow):
         treeModel.sigH5pyObjectSynchronized.connect(self.__h5FileSynchonized)
 
     def onRawTreatment(self, nxsfilepath):
-        model = self.treeWidget.treeview.model()
-        model.clear()
+        # model = self.treeWidget.treeview.model()
+        # model.clear()
+        pass
 
     def onRawTreatmentDone(self, nxsfilepath):
+        h5File = h5py.File(nxsfilepath)
         model = self.treeWidget.treeview.findHdf5TreeModel()
-        model.insertFile(nxsfilepath)
+        if model.indexFromH5Object(h5File).isValid():
+            model.synchronizeH5pyObject(h5File)
+            # h5File.close()
+        # model.insertFile(nxsfilepath)
 
     def plot(self, file, roi):
         self.plotWindow.displayEdf(file)
@@ -1291,7 +1301,7 @@ if __name__ == '__main__':
     model = w.treeWidget.treeview.findHdf5TreeModel()
     model.insertFile('/home/achennev/Documents/collab lay theng/2020-02-18-LT/SiP2_pos1.nxs')
     model.insertFile('/home/achennev/Documents/collab lay theng/2020-02-18-LT/SiP2_pos2.nxs')
-    model.insertFile('/home/achennev/Documents/collab lay theng/2020-02-18-LT/SiP2_merged.nxs')
+    # model.insertFile('/home/achennev/Documents/collab lay theng/2020-02-18-LT/SiP2_merged.nxs')
     #
     # model = w._treeview.model()
     # model.insertFile('/home/achennev/Bureau/PIL pour tiago/2020-10-22-TOC/2020-10-22-TOC_0_52473.nxs')

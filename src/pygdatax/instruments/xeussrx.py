@@ -1,3 +1,5 @@
+import os.path
+
 import nexusformat.nexus as nx
 import numpy as np
 from lmfit.model import Model
@@ -92,7 +94,7 @@ def find_center(root, roi=None):
         y0 = root.raw_data.direct_beam.y0.nxdata
         w = root.raw_data.direct_beam.roi_width.nxdata
         h = root.raw_data.direct_beam.roi_height.nxdata
-        roi = flib.get_roi(x0, y0, w, h)
+        roi = flib.get_roi(x0, y0, w, h, 0, 0)
     cropM = flib.crop_image(root.raw_data.direct_beam.data.data.nxdata, roi)
     centerCrop = ndimage.measurements.center_of_mass(cropM, index='int')
     center = [centerCrop[1] + roi[0], centerCrop[0] + roi[1]]
@@ -203,6 +205,23 @@ def compute_ref(root: nx.NXroot) -> None:
         root.reflectivity = ref
         root.attrs['default'] = 'reflectivity'
     return
+
+@nxlib.rxtreatment_function
+def cut(root: nx.NXroot, xmin: float = None, xmax: float = None) -> None:
+    if 'reflectivity' in root.keys():
+        if 'data' in root.reflectivity.keys():
+            q = root.reflectivity.data.Q.nxdata
+            r = root.reflectivity.data.R.nxdata
+            dr = root.reflectivity.data.R_errors.nxdata
+            index1 = np.nonzero(q >= xmin)
+            index2 = np.nonzero(q <= xmax)
+            index = np.intersect1d(index1, index2)
+            data = nx.NXdata(nx.NXfield(r[index], name='R'), axes=[nx.NXfield(q[index], name='Q', attrs={'units': r'$\AA^{-1}$'})],
+                             errors=dr[index])
+            del root['reflectivity/data']
+            root.reflectivity.data = data
+        if 'data_corr' in root.reflectivity.keys():
+            pass
 
 
 @nxlib.rxtreatment_function
@@ -587,15 +606,16 @@ def concatenate(outputFile: str, fileList: list) -> str:
 
     for file in fileList:
         root = nx.nxload(file, mode='r')
-        if 'reflectivity' in root.keys() and 'reflectivity':
-            if 'data' in root.reflectivity.keys():
-                q_concat.append(root.reflectivity.data.Q.nxdata)
-                r_concat.append(root.reflectivity.data.R.nxdata)
-                dr_concat.append(root.reflectivity.data.R_errors.nxdata)
-            if 'data_corr' in root.keys():
-                q_fp.append(root.reflectivity.data_corr.Q.nxdata)
-                r_fp.append(root.reflectivity.data_corr.R_corr.nxdata)
-                dr_fp.append(root.reflectivity.data_corr.R_corr_errors.nxdata)
+        with root.nxfile:
+            if 'reflectivity' in root.keys() and 'reflectivity':
+                if 'data' in root.reflectivity.keys():
+                    q_concat.append(root.reflectivity.data.Q.nxdata)
+                    r_concat.append(root.reflectivity.data.R.nxdata)
+                    dr_concat.append(root.reflectivity.data.R_errors.nxdata)
+                if 'data_corr' in root.keys():
+                    q_fp.append(root.reflectivity.data_corr.Q.nxdata)
+                    r_fp.append(root.reflectivity.data_corr.R_corr.nxdata)
+                    dr_fp.append(root.reflectivity.data_corr.R_corr_errors.nxdata)
 
     q_concat = np.array(q_concat).flatten()
     r_concat = np.array(r_concat).flatten()
@@ -641,11 +661,14 @@ def concatenate(outputFile: str, fileList: list) -> str:
                      errors=dr_fp)
     root_concat.reflectivity.data_corr = data
     root_concat.raw_data = nx.NXentry()
-    root_concat.raw_data.sample = root.raw_data.sample
-    root_concat.raw_data.instrument = root.raw_data.instrument
-
+    root = nx.nxload(fileList[0], mode='r')
+    with root.nxfile:
+        root_concat.raw_data.sample = root.raw_data.sample
+        root_concat.raw_data.instrument = root.raw_data.instrument
+    if os.path.exists(outputFile):
+        os.remove(outputFile)
     root_concat.save(outputFile, mode='w')
-
+    root_concat.close()
 
 
 
