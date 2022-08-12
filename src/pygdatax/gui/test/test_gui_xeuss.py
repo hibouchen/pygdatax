@@ -1,23 +1,17 @@
-from silx.gui.utils.testutils import TestCaseQt
-from .. import gui_xeuss as gx
 import weakref
 import pytest
+from silx.gui.utils.testutils import TestCaseQt
+from ..gui_xeuss import XeussMainWindow
 
-
-# @pytest.mark.usefixtures("TestCaseQt.qapp")
 class TestGuiXeuss(TestCaseQt):
-    """Test for Viewer class"""
 
     def testConstruct(self):
-        widget = gx.XeussMainWindow()
+        widget = Viewer()
         self.qWaitForWindowExposed(widget)
 
     def testDestroy(self):
-        widget = gx.XeussMainWindow()
+        widget = Viewer()
         ref = weakref.ref(widget)
         widget = None
         self.qWaitForDestroy(ref)
-    def testDirectory(self):
-        widget = gx.XeussMainWindow()
-        widget.fileSurvey.set_directory('/')
 

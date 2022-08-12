@@ -1119,12 +1119,14 @@ class NexusRxTreeWidget(qt.QWidget):
         name, _ = qt.QFileDialog.getSaveFileName(None, 'Save concatenated file', directory, 'Nexus files (*.nxs)',
                                                  options=qt.QFileDialog.DontUseNativeDialog)
         if name:
-            h5File = h5py.File(name, mode='a')
-            model = self.treeview.findHdf5TreeModel()
             row = -1
-            if model.indexFromH5Object(h5File).isValid():
-                row = model.indexFromH5Object(h5File).row()
-                model.removeH5pyObject(h5File)
+            model = self.treeview.findHdf5TreeModel()
+            if os.path.exists(name):
+                h5File = h5py.File(name, mode='a')
+                if model.indexFromH5Object(h5File).isValid():
+                    row = model.indexFromH5Object(h5File).row()
+                    model.removeH5pyObject(h5File)
+                    h5File.close()
             xeussrx.concatenate(name, fileList)
             model.insertFile(name, row=row)
         return
