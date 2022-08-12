@@ -22,6 +22,8 @@ src/pygdatax/gui/gui_rxxeuss.py
 src/pygdatax/gui/gui_sans_llb.py
 src/pygdatax/gui/gui_survey.py
 src/pygdatax/gui/gui_xeuss.py
+src/pygdatax/gui/test/__init__.py
+src/pygdatax/gui/test/test_gui_xeuss.py
 src/pygdatax/instruments/__init__.py
 src/pygdatax/instruments/sansllb.py
 src/pygdatax/instruments/xeuss.py
