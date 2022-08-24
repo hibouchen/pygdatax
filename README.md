@@ -36,7 +36,7 @@ From version 0.1.8, a new application  is available allowing to preview and fit 
 To launch it , run in your terminal the command:
 ````
 pygdatax_log
-````s
+````
 ![alt text](pygdatax_log_screenshot.png)
 
 The two curves plotted per scans corresponds to the **roi0** (integration over the instrument's roi) signal and **ct0** signal (full detector sum)
