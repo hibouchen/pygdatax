@@ -665,8 +665,8 @@ def concatenate(outputFile: str, fileList: list) -> str:
     with root.nxfile:
         root_concat.raw_data.sample = root.raw_data.sample
         root_concat.raw_data.instrument = root.raw_data.instrument
-    # if os.path.exists(outputFile):
-    #     os.remove(outputFile)
+    if os.path.exists(outputFile):
+        os.remove(outputFile)
     root_concat.save(outputFile, mode='w')
     root_concat.close()
 
