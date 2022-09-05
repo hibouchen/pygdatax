@@ -1209,8 +1209,8 @@ class XeussRxMainWindow(qt.QMainWindow):
         model = self.treeWidget.treeview.findHdf5TreeModel()
         if model.indexFromH5Object(h5File).isValid():
             model.synchronizeH5pyObject(h5File)
-            # h5File.close()
-        # model.insertFile(nxsfilepath)
+            h5File.close()
+        model.insertFile(nxsfilepath)
 
     def plot(self, file, roi):
         self.plotWindow.displayEdf(file)
