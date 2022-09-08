@@ -33,7 +33,7 @@ def crop_image(m, corners):
     if i1 == i2:
         i2 += 1
     if j1 == j2:
-        j2 +=1
+        j2 += 1
     cropM = m[j1:j2, i1:i2]
     return cropM
 

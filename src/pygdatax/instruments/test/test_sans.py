@@ -21,12 +21,14 @@ class TestDetectorNumber(unittest.TestCase):
         print('\n SANSONE default paramerters')
         print(dic)
 
-    # def test_sansllb(self):
+    def test_sansllb(self):
     #     # sansLLB
     #     file = '/home/achennev/Documents/PA20-PSI/sans-llb_markV2.hdf'
     #     root = nx.nxload(file)
     #     self.assertEqual(sans.get_detector_number(root), 3)
         # # xeuss
+
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,3 +1,5 @@
+from fabio.app.convert import get_output_filename
+
 from pygdatax import flib
 from pygdatax import nxlib
 import numpy as np
@@ -76,24 +78,98 @@ def get_default_reduction_parameters(root):
     return dic
 
 
+def find_direct_beam(file, roi=None):
+    """
+    :param file: transmission file
+    :param roi: region of interst allowing to search direct beam [x1,Y1, X2, Y2] (bottom left and top right corners)
+    :type roi: list
+    :return: coordinate of beam center (center of mass) [x0, y0]
+    :rtype: list
+    """
+    root = nx.nxload(file)
+    data = root.entry0.instrument.detector0.data.nxdata
+    x0, y0 = flib.find_direct_beam(data, corners=roi)
+    root.close()
+    return [x0, y0]
+
+
+@nxlib.treatment_function(new_entry=False)
+def set_beam_center(root: nx.NXroot, x0: float = None, y0: float = None, detector_number: int = 0) -> None:
+    """
+    set the beam center of a given detector by
+    :param root: NXroot
+    :type root: NXroot
+    :param x0: horizontal beam center position (in pixels)
+    :type x0 : float
+    :param y0: vertical beam center position (in pixel)
+    :type y0: float
+    :param detector_number: detector identifier
+    :type detector_number int
+    :return: None
+    """
+    if x0:
+        root.entry0.instrument['detector'+str(detector_number)].beam_center_x = x0
+    if y0:
+        root.entry0.instrument['detector' + str(detector_number)].beam_center_y = y0
+    return
+
+
+@nxlib.treatment_function(new_entry=False)
+def set_transmission(root, trans_file=None, direct_beam_file=None,
+                     roi=[None, None, None, None]):
+    """
+        compute sample trasnmission and store it in the sample.transmission field. The computation is done over the roi.
+        By default this roi is 20x20 pixel centered over the center given by the scattering file in detector0 field
+        Args:
+            root: NXroot of the scattering file
+            trans_file (str): transmited filepath
+            direct_beam_file (str): direct beaml filepath
+            roi (list): roi extent [X1,Y1, X2,Y2] on which is computed the transmission
+
+        Returns:
+
+        """
+    entry = root.entry0
+    if roi == 4 * [None]:
+        x0 = entry['instrument/detector0/beam_center_x'].nxdata
+        y0 = entry['instrument/detector0/beam_center_y'].nxdata
+        roi = [int(x0 - 10), int(y0 - 10), int(x0 + 10), int(y0 + 10)]
+
+    if trans_file is not None and direct_beam_file is not None:
+        if os.path.exists(trans_file) and os.path.exists(direct_beam_file):
+            direct_root = nx.nxload(direct_beam_file, mode='r')
+            trans_root = nx.nxload(trans_file, mode='r')
+            crop_direct = direct_root['entry0/instrument/detector0/data'].nxdata[roi[1]:roi[3], roi[0]:roi[2]]
+            crop_direct = crop_direct.sum()
+            crop_trans = trans_root['entry0/instrument/detector0/data'].nxdata[roi[1]:roi[3], roi[0]:roi[2]]
+            crop_trans = crop_trans.sum()
+            monitor_trans = trans_root['entry0/monitor/integral'].nxdata
+            monitor_direct = direct_root['entry0/monitor/integral'].nxdata
+            t = crop_trans / crop_direct * monitor_direct / monitor_trans
+
+            entry['sample/transmission'] = t
+        else:
+            return
+    else:
+        print('No transmission file or direct beam file povided')
+        return
+
+
 @nxlib.treatment_function(output_file=True)
 def make_reduction_package(output_file: str,
-                           dark_file: str = None, empty_cell_file: str = None, direct_beam_file: str = None,
+                           dark_file: str = None, empty_cell_file: str = None, empty_beam_file: str = None,
                            water_file: str = None,
                            mask_files: list = None,
-                           x0: list = [],
-                           y0: list = [],
-                           bins: list = [],
+                           x0: list = None,
+                           y0: list = None
                            ):
     # put parameter as a list
     if type(x0) != list:
-        x0 = list(x0)
+        x0 = [x0]
     if type(y0) != list:
-        y0 = list(y0)
+        y0 = [y0]
     if type(mask_files) != list:
-        mask_files = list(mask_files)
-    if bins != list:
-        bins = list(bins)
+        mask_files = [mask_files]
 
     root = nx.NXroot()
     root.save(output_file, mode='w')
@@ -112,8 +188,8 @@ def make_reduction_package(output_file: str,
         ec_root.close()
         def_params = get_default_reduction_parameters(ec_root)
 
-    if direct_beam_file is not None:
-        db_root = nx.nxload(direct_beam_file, mode='r')
+    if empty_beam_file is not None:
+        db_root = nx.nxload(empty_beam_file, mode='r')
         nDet = get_detector_number(db_root)
         nxlib.copy_entry(root, dark_root, 'empty beam', 'entry0')
         db_root.close()
@@ -129,7 +205,7 @@ def make_reduction_package(output_file: str,
     params_entry = nx.NXgroup()
     root.insert(params_entry, name='parameters')
     # check that lists have the same length
-    if not all(len(i) == nDet for i in [x0, y0, mask_files, bins]):
+    if not all(len(i) == nDet for i in [x0, y0, mask_files]):
         raise ValueError('not all list have the same length as the number of detector')
 
     for i in range(nDet):
@@ -140,6 +216,7 @@ def make_reduction_package(output_file: str,
         else:
             mask_data = None
         detector.insert(nx.NXfield(mask_data), name='mask')
+
         if x0[i] is None:
             detector.insert(nx.NXfield(def_params['x0'][i]), name='beam_center_x')
         else:
@@ -148,10 +225,6 @@ def make_reduction_package(output_file: str,
             detector.insert(nx.NXfield(def_params['y0'][i]), name='beam_center_y')
         else:
             detector.insert(nx.NXfield(y0[i]), name='beam_center_y')
-        if bins[i] is None:
-            detector.insert(nx.NXfield(def_params['bins'][i]), name='bins')
-        else:
-            detector.insert(nx.NXfield(bins[i]), name='bins')
     root.close()
 
 
@@ -159,7 +232,7 @@ def make_reduction_package(output_file: str,
 # TODO : finish that
 @nxlib.treatment_function(new_entry=True)
 def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
-                thickness: float = None, transmission: float = None, distance: list = [None, None, None]) -> object:
+                thickness: float = None, transmission: float = None, distance: list = None) -> object:
     """
     Subtract and normalize the sans 2D spectra according to Brûlet, A., Lairez, D., Lapp, A., & Cotton, J. P. (2007). Improvement of data treatment in small-angle neutron scattering. Journal of Applied Crystallography, 40(1), 165-177.
     The resulting spectra is a 2D spectra
@@ -175,6 +248,11 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
 
     """
     entry = root[nxlib.get_last_entry_key(root)]
+    nDet = get_detector_number(root)
+    if type(distance) != list:
+        distance = [distance]
+    if len(distance) != nDet:
+        raise ValueError('Distances should have the same lenght as the number of detector (%i here))' % nDet)
 
     def delta(u, a):
         if u == 1:
@@ -211,7 +289,7 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
         i_sample = root['entry0/data'+str(i)]
         i_sample.nxerrors = nx.NXfield(np.sqrt(np.abs(i_sample.data.nxdata)))
         monitor_sample = root['entry0/monitor/integral'].nxdata
-        time_sample = root['entry0/instrument/detector'+str(i)+'/count_time'].nxdata
+        time_sample = root['entry0/monitor/count_time'].nxdata
         shape = i_sample.nxsignal.nxdata.shape
 
         # uncack the substraction package file
@@ -223,7 +301,7 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
                 # i_dark.nxerrors = np.zeros(shape)
                 i_dark.nxerrors = nx.NXfield(np.sqrt(np.abs(i_dark.data.nxdata)))
                 # monitor_dark = sub_root['dark/monitor3/integral'].nxdata
-                time_dark = sub_root['dark/instrument/detector'+str(i)+'/count_time'].nxdata
+                time_dark = sub_root['dark/monitor/count_time'].nxdata
             else:
                 i_dark = nx.NXdata(nx.NXfield(np.zeros(shape), name='i_dark'))
                 i_dark.nxerrors = np.zeros(shape)
@@ -233,7 +311,7 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
                 i_ec = sub_root['empty cell/data'+str(i)]
                 i_ec.nxerrors = nx.NXfield(np.sqrt(np.abs(i_ec.nxsignal.nxdata)))
                 monitor_ec = sub_root['empty cell/monitor/integral'].nxdata
-                time_ec = sub_root['empty cell/instrument/detector'+str(i)+'/count_time'].nxdata
+                time_ec = sub_root['empty cell/monitor/count_time'].nxdata
                 trans_ec = sub_root['empty cell/sample/transmission'].nxdata
             else:
                 i_ec = nx.NXdata(nx.NXfield(np.zeros(shape), name='i_ec'))
@@ -245,7 +323,7 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
                 i_eb = sub_root['empty beam/data'+str(i)]
                 i_eb.nxerrors = nx.NXfield(np.sqrt(np.abs(i_eb.data.nxdata)))
                 monitor_eb = sub_root['empty beam/monitor/integral'].nxdata
-                time_eb = sub_root['empty beam/instrument/detector'+str(i)+'/count_time'].nxdata
+                time_eb = sub_root['empty beam/instrument/monitor/count_time'].nxdata
             else:
                 i_eb = nx.NXdata(nx.NXfield(np.zeros(shape), name='i_eb'))
                 i_eb.nxerrors = np.zeros(shape)
@@ -263,6 +341,11 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
                 entry['instrument/detector' + str(i) + '/beam_center_y'] = y0
             else:
                 y0 = default_params['y0']
+            # mask
+            if 'mask' in sub_root['parameters/detector'+str(i)]:
+                sub_mask = sub_root['parameters/detector'+str(i)+'/mask'].nxdata
+            else:
+                sub_mask = np.zeros(shape)
         else:
             i_dark = nx.NXdata(nx.NXfield(np.zeros(shape), name='i_dark'))
             i_dark.nxerrors = np.zeros(shape)
@@ -279,6 +362,7 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
             time_eb = 1
             x0 = default_params['x0']
             y0 = default_params['y0']
+            sub_mask = np.zeros(shape)
 
         x_pixel_size = entry['instrument/detector' + str(i) + '/x_pixel_size'].nxdata
         y_pixel_size = entry['instrument/detector' + str(i) + '/y_pixel_size'].nxdata
@@ -288,6 +372,7 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
         x = (x - x0) * x_pixel_size
         r = np.sqrt(x ** 2 + y ** 2)
         theta = np.arctan(r / distance[i])
+        chi = np.angle(x + 1j*y)
 
         if monitor_eb == 1:  # no empty beam
             fb = nx.NXdata(nx.NXfield(np.zeros(shape), name='i_eb'))
@@ -312,9 +397,10 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
         fs /= solid_angle
         fs /= np.cos(theta) ** 3
         # normalization by water
+        norm_mask = np.zeros(shape)
         if norm_file:
             if os.path.exists(norm_file):
-                norm_root = nx.nxload(norm_file, mode='r')
+                norm_root = nx.nxload(norm_file, mode='a')
                 if 'water_substracted' in norm_root.keys():
                     i_water = norm_root['water_substracted/data'+str(i)]
                 else:
@@ -323,24 +409,228 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
                     norm_root = nx.nxload(norm_file, mode='r')
                     i_water = norm_root['water_substracted/data' + str(i)]
                 fs /= i_water
+                if 'mask' in norm_root['parameters/detector' + str(i)]:
+                    norm_mask = norm_root['parameters/detector' + str(i) + '/mask'].nxdata
             else:
                 print('normalization file not found')
-        del entry['data'+str(i)]
-        entry['data'+str(i)] = fs
-        entry['data'].attrs['units'] = r'cm^{-1}'
-        # set q component andi their standard deviation
-        x1 = entry['instrument/collimator/source_aperture_x'].nxdata/2
-        y1 = entry['instrument/collimator/source_aperture_y'].nxdata/2
-        x2 = entry['instrument/collimator/snout_diameter'].nxdata/2
-        y2 = entry['instrument/collimator/snout_diameter'].nxdata/2
-        dc = entry['instrument/collimator/collimation_length'].nxdata
-        wavelength = entry['instrument/velocity_selector/wavelength'].nxdata
-        # convert fwhm to standard deviation
-        dlsurl = entry['instrument/velocity_selector/wavelength_spread'].nxdata / 2.355
-        qx, qy, qz, dqx, dqy, dqz = flib.qMapWithResol(shape, x0, y0, x1, x2, y1, y2, dc, distance,
-                                                       x_pixel_size, y_pixel_size,
-                                                       wavelength, dlsurl)
+        # compute Q, Qx anq Qy
+        wavelength = entry['instrument/source/incident_wavelength'].nxdata
+        q_grid = 4*np.pi*np.sin(theta/2)/wavelength
+        qx_grid = q_grid * np.cos(chi)
+        qy_grid = q_grid * np.sin(chi)
+        qx_binned = np.histogram_bin_edges(qx_grid, bins=shape[1])
+        qx_binned = (qx_binned[:-1] + qx_binned[1:]) / 2
+        qy_binned = np.histogram_bin_edges(qy_grid, bins=shape[0])
+        qy_binned = (qy_binned[:-1] + qy_binned[1:]) / 2
 
+        # handle mask if norm normalization and substraction mask are differeent, they are merged
+        mask_sum = np.logical_or(norm_mask, sub_mask)
+        entry['instrument/detector' + str(i) + '/pixel_mask'] = mask_sum
+        entry['instrument/detector' + str(i) + 'pixel_mask_applied'] = True
 
-        # q_scale(root.file_name, distance=distance, new_entry=False)
+        data = nx.NXdata()
+        # TODO : check if mask are ok
+        # data.nxsignal = nx.NXfield(np.ma.masked_array(fs.nxsignal.nxdata, mask=mask_sum)
+        #                            , name='I', attrs={'units': r'cm$^{-1}$'})
+        data.nxsignal = nx.NXfield(fs.nxsignal.nxdata,
+                                   name='I', attrs={'units': r'cm$^{-1}$'})
+        # data.nxerrors = np.ma.masked_array(fs.nxerrors.nxdata, mask=mask_sum)
+        data.nxerrors = fs.nxerrors.nxdata
+        data.nxaxes = [nx.NXfield(qy_binned, name='Qy', attrs={'units': r'$A^{-1}$'}),
+                       nx.NXfield(qx_binned, name='Qx', attrs={'units': r'$A^{-1}$'})
+                       ]
+
+        del entry['data' + str(i)]
+        # entry['data' + str(i)] = fs
+        entry['data' + str(i)] = data
+        # entry['data'+ str(i)].attrs['units'] = r'cm^{-1}'
     return
+
+
+@nxlib.treatment_function(new_entry=True)
+def azimutal_integration(root, bins=None):
+    last_key = nxlib.get_last_entry_key(root)
+    entry = root[last_key]
+    nDet = get_detector_number(root)
+    # format bins list in order to remove as much bugs as possible bugs due to bad typing
+    if type(bins) != list:
+        bins = [bins]
+    while len(bins) < nDet:
+        bins.append(None)
+    if len(bins) > nDet:
+        bins = bins[:nDet]
+
+    for i in range(nDet):
+        x0 = entry['instrument/detector'+str(i)+'/beam_center_x'].nxdata
+        y0 = entry['instrument/detector'+str(i)+'/beam_center_y'].nxdata
+        x_pixel_size = entry['instrument/detector'+str(i)+'/x_pixel_size']
+        y_pixel_size = entry['instrument/detector'+str(i)+'/y_pixel_size']
+        m = entry['data'+str(i)].nxsignal.nxdata
+        mask_data = entry['instrument/detector'+str(i)+'/pixel_mask'].nxdata
+        signal_key = entry['data' + str(i)].signal
+        if 'signal_key' + '_errors' in entry['data'+str(i)]:
+            error = entry['data'+str(0)].nxerrors.nxdata
+        else:
+            error = None
+        if bins[i] is None:
+            bins[i] = get_default_reduction_parameters(root)['bins'][i]
+        del entry['data' + str(i)]
+        r, intensity, sigma, dr = flib.regiso(m, mask_data, x0, y0, x_pixel_size, y_pixel_size,
+                                              bins[i], error=error)
+        wavelength = entry['instrument/source/incident_wavelength'].nxdata
+        distance = entry['instrument/detector' + str(i) + '/distance'].nxdata
+        theta = np.arctan(r/distance)
+        q = 4 * np.pi / wavelength * np.sin(theta / 2)
+
+    # new_entry.data = nx.NXdata(attrs={'interpretation': 'spectrum',
+    #                                   'signal': 'I', 'axes': ['Q']})
+        entry['data'+str(i)] = nx.NXdata()
+        # new_entry.data.I = nx.NXfield(i, units='counts')  # uncertainties='I_errors'
+        entry['data'+str(i)].nxsignal = nx.NXfield(intensity, name='counts', attrs={'interpretation': 'spectrum'})
+        entry['data'+str(i)].nxerrors = sigma
+        entry['data'+str(i)].nxaxes = nx.NXfield(q, name='Q', attrs={'units': '1/A'})
+        # entry['data'+str(i)].r_errors = nx.NXfield(dr, attrs={'units': 'mm'})
+    # new_entry.data.nxerrors = sigma
+    # new_entry.process = nx.NXprocess(program='azimutal integration',
+    #                                  sequence_index=1,
+    #                                  date=str(datetime.datetime.today()))
+    return
+
+
+def treat_normalization_package(norm_file: str) -> None:
+    """
+    Substract the water file stored within the normalization packaged file
+    Args:
+        norm_file: Normalization file
+
+    Returns:
+
+    """
+    def delta(u, a):
+        if u == 1:
+            v = 1
+        else:
+            v = (1 - x ** a) / (-a * np.log(x))
+        return v
+
+    def tr_theta(t, angle):
+        if t == 1:
+            t_th = 1
+        else:
+            t_th = t * (t ** (1 - 1 / np.cos(angle)) - 1) / (np.log(t) * (1 - 1 / np.cos(angle)))
+        return t_th
+    if not os.path.exists(norm_file):
+        print('normalization file not found')
+        return
+    norm_root = nx.nxload(norm_file, mode='rw')
+    if 'water' not in norm_root.keys():
+        print('no water file in the normalisation package')
+        return
+    if 'water_substracted' not in norm_root.keys():
+        new_entry = norm_root['water'].copy()
+        norm_root['water_substracted'] = new_entry
+
+    water_entry = norm_root['water_substracted']
+    transmission = water_entry.sample.transmission.nxdata
+
+    for i in range(get_detector_number(norm_root)):
+        distance_key = 'instrument/detector' + str(i) + '/distance'
+        distance = water_entry[distance_key].nxdata
+        i_water = water_entry['data'+str(i)]
+        i_water.nxerrors = nx.NXfield(np.sqrt(np.abs(i_water.data.nxdata)))
+        monitor_sample = water_entry['monitor/integral'].nxdata
+        time_sample = water_entry['monitor/count_time'].nxdata
+        shape = i_water.nxsignal.nxdata.shape
+
+        # uncack the substraction package file
+        if 'dark' in norm_root:
+            i_dark = norm_root['dark/data'+str(i)]
+            # i_dark.nxerrors = np.zeros(shape)
+            i_dark.nxerrors = nx.NXfield(np.sqrt(np.abs(i_dark.data.nxdata)))
+            # monitor_dark = sub_root['dark/monitor3/integral'].nxdata
+            time_dark = norm_root['dark/monitor/count_time'].nxdata
+        else:
+            i_dark = nx.NXdata(nx.NXfield(np.zeros(shape), name='i_dark'))
+            i_dark.nxerrors = np.zeros(shape)
+            # monitor_dark = 1
+            time_dark = 1
+        if 'empty cell' in norm_root:
+            i_ec = norm_root['empty cell/data'+str(i)]
+            i_ec.nxerrors = nx.NXfield(np.sqrt(np.abs(i_ec.nxsignal.nxdata)))
+            monitor_ec = norm_root['empty cell/monitor/integral'].nxdata
+            time_ec = norm_root['empty cell/monitor/count_time'].nxdata
+            trans_ec = norm_root['empty cell/sample/transmission'].nxdata
+        else:
+            i_ec = nx.NXdata(nx.NXfield(np.zeros(shape), name='i_ec'))
+            i_ec.nxerrors = np.zeros(shape)
+            monitor_ec = 1
+            time_ec = 1
+            trans_ec = 1
+        if 'empty beam' in norm_root:
+            i_eb = norm_root['empty beam/data'+str(i)]
+            i_eb.nxerrors = nx.NXfield(np.sqrt(np.abs(i_eb.data.nxdata)))
+            monitor_eb = norm_root['empty beam/monitor/integral'].nxdata
+            time_eb = norm_root['empty beam/monitor/count_time'].nxdata
+        else:
+            i_eb = nx.NXdata(nx.NXfield(np.zeros(shape), name='i_eb'))
+            i_eb.nxerrors = np.zeros(shape)
+            monitor_eb = 1
+            time_eb = 1
+
+        # centers for regroupement
+        if 'beam_center_x' in norm_root['parameters/detector'+str(i)]:
+            x0 = norm_root['parameters/detector'+str(i)+'/beam_center_x'].nxdata
+            water_entry['instrument/detector'+str(i)+'/beam_center_x'] = x0
+        else:
+            x0 = water_entry['instrument/detector'+str(i)+'/beam_center_x'].nxdata
+        if 'beam_center_y' in norm_root['parameters/detector'+str(i)]:
+            y0 = norm_root['parameters/detector'+str(i)+'/beam_center_y'].nxdata
+            water_entry['instrument/detector' + str(i) + '/beam_center_y'] = y0
+        else:
+            y0 = water_entry['instrument/detector' + str(i) + '/beam_center_y']
+        x_pixel_size = water_entry['instrument/detector' + str(i) + '/x_pixel_size'].nxdata
+        y_pixel_size = water_entry['instrument/detector' + str(i) + '/y_pixel_size'].nxdata
+        y, x = np.indices(shape, dtype='float')
+        y = (y - y0)*y_pixel_size
+        x = (x - x0)*x_pixel_size
+        r = np.sqrt(x ** 2 + y ** 2)
+        theta = np.arctan(r / distance)
+        solid_angle = x_pixel_size * y_pixel_size / (distance ** 2)
+        if monitor_eb == 1:  # no empty beam
+            fb = nx.NXdata(nx.NXfield(np.zeros(shape), name='i_eb'))
+            fb.nxerrors = np.zeros(shape)
+        else:
+            fb = i_eb - i_dark*time_eb/time_dark
+            fb /= monitor_eb
+        trans_ec = trans_ec ** 0.5
+        if monitor_ec == 1 and time_ec == 1 and trans_ec == 1:  # no empty cell given
+            z_fec = nx.NXdata(nx.NXfield(np.zeros_like(i_water.nxsignal), name='z_fec'))
+            z_fec.nxerrors = np.zeros_like(i_water.nxsignal)
+        else:
+            z_fec = (i_ec - i_dark*time_ec/time_dark) / monitor_ec - fb * np.power(trans_ec, 2 / np.cos(theta))
+            z_fec /= trans_ec ** (1 / np.cos(theta)) * (trans_ec + tr_theta(trans_ec, theta))
+
+        # substarct the contributions
+        fs = (i_water - i_dark*time_sample/time_dark) / monitor_sample
+        fs -= fb * trans_ec ** (2 / np.cos(theta)) * transmission ** (1 / np.cos(theta))
+        fs -= z_fec * tr_theta(trans_ec, theta) * ((transmission * trans_ec) ** (1 / np.cos(theta)) +
+                                                   trans_ec * transmission)
+        fs /= tr_theta(transmission, theta) * trans_ec * trans_ec ** (1 / np.cos(theta)) * 0.1
+        fs /= solid_angle
+        fs /= np.cos(theta) ** 3
+        del water_entry['data'+str(i)]
+        water_entry['data'+str(i)] = fs
+        # q_scale(root.file_name, distance=distance, new_entry=False)
+        norm_root.close()
+    return
+
+@nxlib.treatment_function(new_entry=True)
+def normalization_factor(root: nx.NXroot, factor: float = None) -> None:
+    last_key = nxlib.get_last_entry_key(root)
+    entry = root[last_key]
+    nDet = get_detector_number(root)
+    for i in range(nDet):
+        entry['data' + str(i)].nxsignal *= factor
+        entry['data' + str(i)].nxerrors *= factor
+    return
+
