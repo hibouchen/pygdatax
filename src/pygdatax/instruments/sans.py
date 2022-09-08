@@ -229,7 +229,7 @@ def make_reduction_package(output_file: str,
 
 
 
-# TODO : finish that
+# TODO : compute resolution
 @nxlib.treatment_function(new_entry=True)
 def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
                 thickness: float = None, transmission: float = None, distance: list = None) -> object:
@@ -624,13 +624,75 @@ def treat_normalization_package(norm_file: str) -> None:
         norm_root.close()
     return
 
+
 @nxlib.treatment_function(new_entry=True)
 def normalization_factor(root: nx.NXroot, factor: float = None) -> None:
+    """
+    Apply a multiplcation factor to the current data
+    :param root: NXroot data
+    :param factor: multiplication factor applied to each detector. Any missing factor within the list is assumed to be 1.
+    :type factor: Union[list, float]
+    :
+    :return:
+    """
+    nDet = get_detector_number(root)
+    if type(factor) != list:
+        factor = [factor]
+    while len(factor) < nDet:
+        factor.append(1.0)
+    if len(factor) > nDet:
+        factor = factor[:nDet]
     last_key = nxlib.get_last_entry_key(root)
     entry = root[last_key]
-    nDet = get_detector_number(root)
+
     for i in range(nDet):
-        entry['data' + str(i)].nxsignal *= factor
-        entry['data' + str(i)].nxerrors *= factor
+        entry['data' + str(i)].nxsignal *= factor[i]
+        entry['data' + str(i)].nxerrors *= factor[i]
     return
 
+
+#TODO : finish
+@nxlib.treatment_function(new_entry=True)
+def cut(root: nx.NXroot, xmin: list = None, xmax: list = None) -> None:
+    nDet = get_detector_number(root)
+
+    if type(xmin) != list:
+        xmin = [xmin]
+    while len(xmin) < nDet:
+        xmin.append(None)
+    if len(xmin) > nDet:
+        xmax = xmin[:nDet]
+
+    if type(xmax) != list:
+        xmin = [xmax]
+    while len(xmax) < nDet:
+        xmax.append(None)
+    if len(xmax) > nDet:
+        xmax = xmax[:nDet]
+    last_key = nxlib.get_last_entry_key(root)
+    entry = root[last_key]
+    for i in range(nDet):
+        pass
+    # if np.ndim(entry.data.nxsignal.nxdata) == 1:
+    #     x = entry.data.nxaxes[0].nxdata
+    #     if xmin is None:
+    #         xmin = np.min(x)
+    #     if xmax is None:
+    #         xmax = np.max(x)
+    #     index1 = np.argwhere(x >= xmin)
+    #     index2 = np.argwhere(x <= xmax)
+    #     index = np.intersect1d(index1, index2)
+    #     data = nx.NXdata()
+    #     data.nxsignal = entry.data.nxsignal[index]
+    #     data.nxaxes = entry.data.nxaxes[0][index]
+    #     if entry.data.signal + '_errors' in entry.data:
+    #         i_errors = entry.data[entry.data.signal + '_errors'].nxdata[index]
+    #         data.nxerrors = i_errors
+    #
+    #     if entry.data.axes[0] + '_errors' in entry.data:
+    #        x_errors_key = entry.data.axes[0] + '_errors'
+    #        data.insert(entry.data[x_errors_key][index], name=x_errors_key)
+    #
+    #     del entry['data']
+    #     entry.data = data
+    #     return
