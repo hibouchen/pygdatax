@@ -6,17 +6,15 @@ import numpy as np
 import os
 import fabio
 import nexusformat.nexus as nx
-
+from typing import Union
 
 def get_detector_number(root):
     """
-    count the number of detectors pressent with the NXinstument field of nexus files
-    Args:
-        root:
-
-    Returns:
-        nDet: integer number of detectors
-
+    Count the number of detectors present withn the NXintrument field of the nexus file
+    :param root: NXroot of the data file
+    :type root: NXroot
+    :return: number of detector nDet
+    :rtype: int
     """
     nDet = 0
     entry_key = None
@@ -78,11 +76,13 @@ def get_default_reduction_parameters(root):
     return dic
 
 
-def find_direct_beam(file, roi=None):
+def find_direct_beam(file: str, roi: list =None):
     """
+    Find direct beam on central detector (detector0) on a given region of interest
     :param file: transmission file
-    :param roi: region of interst allowing to search direct beam [x1,Y1, X2, Y2] (bottom left and top right corners)
-    :type roi: list
+    :param roi: region of interst allowing to search direct beam [x1,Y1, X2, Y2] (bottom left and top right corners),
+    default to None (full detector)
+    :type roi: list, optional
     :return: coordinate of beam center (center of mass) [x0, y0]
     :rtype: list
     """
@@ -115,20 +115,35 @@ def set_beam_center(root: nx.NXroot, x0: float = None, y0: float = None, detecto
 
 
 @nxlib.treatment_function(new_entry=False)
-def set_transmission(root, trans_file=None, direct_beam_file=None,
-                     roi=[None, None, None, None]):
+def set_transmission(root: nx.NXroot, trans_file: str = None, direct_beam_file: str = None,
+                     roi: list = [None, None, None, None]) -> None:
     """
-        compute sample trasnmission and store it in the sample.transmission field. The computation is done over the roi.
-        By default this roi is 20x20 pixel centered over the center given by the scattering file in detector0 field
-        Args:
-            root: NXroot of the scattering file
-            trans_file (str): transmited filepath
-            direct_beam_file (str): direct beaml filepath
-            roi (list): roi extent [X1,Y1, X2,Y2] on which is computed the transmission
+    Compute sample trasnmission and store it in the sample.transmission field. The computation is done over the roi.
+    By default this roi is 20x20 pixel centered over the center given by the scattering file in detector0 field
+    :param root: NXroot of the data file
+    :type root: NXroot
+    :param trans_file: nexus file for sample transmission
+    :type trans_file: str
+    :param direct_beam_file: direct beam nexus file corresponding
+    :type direct_beam_file: str
+    :param roi: Region of interest on central detector allow to compute transmission [X1,Y1, X2,Y2]
+    :type roi: list
+    :return:
+    """
 
-        Returns:
 
-        """
+    # """
+    #     compute sample trasnmission and store it in the sample.transmission field. The computation is done over the roi.
+    #     By default this roi is 20x20 pixel centered over the center given by the scattering file in detector0 field
+    #     Args:
+    #         root: NXroot of the scattering file
+    #         trans_file (str): transmited filepath
+    #         direct_beam_file (str): direct beaml filepath
+    #         roi (list): roi extent [X1,Y1, X2,Y2] on which is computed the transmission
+    #
+    #     Returns:
+    #
+    #     """
     entry = root.entry0
     if roi == 4 * [None]:
         x0 = entry['instrument/detector0/beam_center_x'].nxdata
@@ -159,10 +174,27 @@ def set_transmission(root, trans_file=None, direct_beam_file=None,
 def make_reduction_package(output_file: str,
                            dark_file: str = None, empty_cell_file: str = None, empty_beam_file: str = None,
                            water_file: str = None,
-                           mask_files: list = None,
-                           x0: list = None,
-                           y0: list = None
+                           mask_files: Union[str, list]= None,
+                           x0: Union[float, list] = None,
+                           y0: Union[float, list] = None
                            ):
+    """
+
+    :param output_file: nexus file output for the reduction package
+    :type output_file: str
+    :param dark_file: dark nexus file path
+    :type dark_file: str
+    :param empty_cell_file: empty cell nexus file path
+    :type empty_cell_file: str
+    :param empty_beam_file: empty beam nexus file path
+    :type empty_beam_file: str
+    :param water_file: water nexus file for normalization package
+    :type water_file: str
+    :param mask_files: mask file path or list of mask file for each deteector [mask_0, mask_1, ...]
+    :type mask_files: Union[float, list]
+    :param x0: beam center in pixel or list of beam centers for each detector [x0_0, X0_1, ...].
+    :param y0:
+    """
     # put parameter as a list
     if type(x0) != list:
         x0 = [x0]
@@ -448,7 +480,7 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
 
 
 @nxlib.treatment_function(new_entry=True)
-def azimutal_integration(root, bins=None):
+def azimutal_integration(root: nx.NXroot, bins: = None) -> None:
     last_key = nxlib.get_last_entry_key(root)
     entry = root[last_key]
     nDet = get_detector_number(root)
