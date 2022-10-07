@@ -31,6 +31,9 @@ class TestPaxyTreatment(unittest.TestCase):
         self.sub_file = ['sous_TPQ.nxs', 'sous_PQ.nxs', 'sous_MQ.nxs', 'sous_GQ.nxs']
 
     def test_a_paxy2nxsas(self):
+        for file in os.listdir(self.directory):
+            if file.endswith('.nxs'):
+                os.remove(os.path.join(self.directory, file))
         for key in self.sample:
             for i in range(len(self.sample[key])):
                 scatt = self.sample[key][i][0] + '.32'
@@ -65,6 +68,7 @@ class TestPaxyTreatment(unittest.TestCase):
                                               roi=[59, 59, 69, 69])
                         x0, y0 = sans.find_direct_beam(fd_file, roi=[59, 59, 69, 69])
                         sans.set_beam_center(scatt_file_path, x0=x0, y0=y0, detector_number=0)
+
         for key in self.sample:
             for i in range(len(self.sample[key])):
                 scatt = self.sample[key][i][0]
@@ -150,14 +154,29 @@ class TestPaxyTreatment(unittest.TestCase):
                 sans.azimutal_integration(scat_file)
 
     def test_g_normalization_factor(self):
-        norm_factor = [300, 20 ,1 ,0.8]
+        norm_factor = [300, 20 , 1 , 0.8]
         for key in self.sample:
             for i in range(len(self.sample[key])):
                 sans.normalization_factor(os.path.join(self.directory, self.sample[key][i][0]+'.nxs'),
                                           factor=norm_factor[i])
 
-    def test_h_concat(self):
-        pass
+    def test_h_cuts(self):
+        xmin = [0.002, 0.015, 0.03, 0.1]
+        xmax = [0.017, 0.04, 0.08 , 0.4]
+        for key in self.sample:
+            for i in range(len(self.sample[key])):
+                scat_file = os.path.join(self.directory, self.sample[key][i][0] + '.nxs')
+                sans.cut(scat_file,xmin=xmin[i], xmax=xmax[i], detector_number=0)
+
+
+    def test_i_concat(self):
+        for key in self.sample:
+            fileList = []
+            for i in range(len(self.sample[key])):
+                scat_file = os.path.join(self.directory, self.sample[key][i][0] + '.nxs')
+                fileList.append(scat_file)
+            output_file = os.path.join(self.directory, key + '_concat.nxs')
+            sans.concat(output_file, *fileList)
 
 if __name__ == '__main__':
     unittest.TestLoader.sortTestMethodsUsing = None
