@@ -553,9 +553,10 @@ def paxy2nxsas(filename):
             os.remove(new_name)
             root.save(new_name, mode='w')
             root.unlock()
+            root.close()
         else:
             print('something else')
-    return root
+    return
 
 
 if __name__ == '__main__':

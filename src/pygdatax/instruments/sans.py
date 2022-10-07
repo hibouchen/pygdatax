@@ -8,60 +8,25 @@ import fabio
 import nexusformat.nexus as nx
 from typing import Union
 
-def get_detector_number(root):
-    """
-    Count the number of detectors present withn the NXintrument field of the nexus file
-    :param root: NXroot of the data file
-    :type root: NXroot
-    :return: number of detector nDet
-    :rtype: int
-    """
-    nDet = 0
-    entry_key = None
-    for key in root.keys():
-        if isinstance(root[key], nx.NXentry):
-            entry_key = key
-    if entry_key is None:
-        raise KeyError('No NXentry found within the file')
-    entry = root[entry_key]
-    inst_key = None
-    for key in entry.keys():
-        if isinstance(entry[key], nx.NXinstrument):
-            inst_key = key
-    if inst_key is None:
-        raise KeyError('No NXinstrument found within file')
-
-    path = entry_key + '/' + inst_key
-    instrument = root[path]
-    for key in instrument.keys():
-        if isinstance(instrument[key], nx.NXdetector):
-            nDet += 1
-    if nDet == 0:
-        raise KeyError('No NXdetector found within file')
-    return nDet
-
 
 def get_default_reduction_parameters(root):
     """
     Return the default parameters for azimutal integration stored within the NXroot object for the three detectors.
     These parameters are the beam center position and the default number of bins for each detector.
-
     The default bin nubre if defined as the diagonal length for the central detector and the number of tubes for the
     wide angle detectors.
-    Args:
-        root: NXroot
 
-    Returns:
-        parameters dictionnary e.g. {'x0':[x0_0, ..., x0_n], 'y0':[y0_0, ..., y0_n],
-                                    'bins':[bins_0, ..., bins_n],
-                                    }
-        n is the number of detectors
+    :param root:
+    :type root: NXroot
+    :return: parameters dictionnary e.g. {'x0':[x0_0, ..., x0_n],'y0':[y0_0, ..., y0_n],
+        'bins':[bins_0, ..., bins_n]} n is the number of detectors
+    :rtype: dict
     """
     x0 = []
     y0 = []
     bins = []
     entry = root[nxlib.get_last_entry_key(root)]
-    for i in range(get_detector_number(root)):
+    for i in range(nxlib.get_detector_number(root)):
         x = entry.instrument['detector' + str(i) + '/beam_center_x'].nxdata
         y = entry.instrument['detector' + str(i) + '/beam_center_y'].nxdata
         xDim = entry.instrument['detector' + str(i) + '/data'].shape[1]
@@ -79,12 +44,13 @@ def get_default_reduction_parameters(root):
 def find_direct_beam(file: str, roi: list =None):
     """
     Find direct beam on central detector (detector0) on a given region of interest
+
     :param file: transmission file
-    :param roi: region of interst allowing to search direct beam [x1,Y1, X2, Y2] (bottom left and top right corners),
-    default to None (full detector)
+    :type file: str
+    :param roi: region of interest allowing to search direct beam [x1,Y1, X2, Y2] (bottom left and top right corners), default to None (full detector)
     :type roi: list, optional
     :return: coordinate of beam center (center of mass) [x0, y0]
-    :rtype: list
+    :rtype: [float, float]
     """
     root = nx.nxload(file)
     data = root.entry0.instrument.detector0.data.nxdata
@@ -96,7 +62,8 @@ def find_direct_beam(file: str, roi: list =None):
 @nxlib.treatment_function(new_entry=False)
 def set_beam_center(root: nx.NXroot, x0: float = None, y0: float = None, detector_number: int = 0) -> None:
     """
-    set the beam center of a given detector by
+    set the beam center of a given detector identified by its number.
+
     :param root: NXroot
     :type root: NXroot
     :param x0: horizontal beam center position (in pixels)
@@ -208,28 +175,28 @@ def make_reduction_package(output_file: str,
     nDet = 0
     if dark_file is not None:
         dark_root = nx.nxload(dark_file, mode='r')
-        nDet = get_detector_number(dark_root)
+        nDet = nxlib.get_detector_number(dark_root)
         nxlib.copy_entry(root, dark_root, 'dark', 'entry0')
         dark_root.close()
         def_params = get_default_reduction_parameters(dark_root)
 
     if empty_cell_file is not None:
         ec_root = nx.nxload(empty_cell_file, mode='r')
-        nDet = get_detector_number(ec_root)
+        nDet = nxlib.get_detector_number(ec_root)
         nxlib.copy_entry(root, ec_root, 'empty cell', 'entry0')
         ec_root.close()
         def_params = get_default_reduction_parameters(ec_root)
 
     if empty_beam_file is not None:
         db_root = nx.nxload(empty_beam_file, mode='r')
-        nDet = get_detector_number(db_root)
+        nDet = nxlib.get_detector_number(db_root)
         nxlib.copy_entry(root, dark_root, 'empty beam', 'entry0')
         db_root.close()
         def_params = get_default_reduction_parameters(db_root)
 
     if water_file is not None:
         water_root = nx.nxload(water_file, mode='r')
-        nDet = get_detector_number(water_root)
+        nDet = nxlib.get_detector_number(water_root)
         nxlib.copy_entry(root, water_root, 'water', 'entry0')
         water_root.close()
         def_params = get_default_reduction_parameters(water_root)
@@ -260,27 +227,26 @@ def make_reduction_package(output_file: str,
     root.close()
 
 
-
 # TODO : compute resolution
 @nxlib.treatment_function(new_entry=True)
 def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
                 thickness: float = None, transmission: float = None, distance: list = None) -> object:
-    """
-    Subtract and normalize the sans 2D spectra according to Brûlet, A., Lairez, D., Lapp, A., & Cotton, J. P. (2007). Improvement of data treatment in small-angle neutron scattering. Journal of Applied Crystallography, 40(1), 165-177.
-    The resulting spectra is a 2D spectra
-    Args:
-        root:
-        sub_file (str): substraction package file
-        norm_file (str): normalization package file
-        thickness (float): sample thickness
-        transmission (float): sample transmisssion
-        distance (list): list of detector distances
-
-    Returns:
-
-    """
+    # """
+    # Subtract and normalize the sans 2D spectra according to Brûlet, A., Lairez, D., Lapp, A., & Cotton, J. P. (2007). Improvement of data treatment in small-angle neutron scattering. Journal of Applied Crystallography, 40(1), 165-177.
+    # The resulting spectra is a 2D spectra
+    # Args:
+    #     root:
+    #     sub_file (str): substraction package file
+    #     norm_file (str): normalization package file
+    #     thickness (float): sample thickness
+    #     transmission (float): sample transmisssion
+    #     distance (list): list of detector distances
+    #
+    # Returns:
+    #
+    # """
     entry = root[nxlib.get_last_entry_key(root)]
-    nDet = get_detector_number(root)
+    nDet = nxlib.get_detector_number(root)
     if type(distance) != list:
         distance = [distance]
     if len(distance) != nDet:
@@ -311,7 +277,7 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
     else:
         entry.sample.thickness = thickness
 
-    for i in range(get_detector_number(root)):
+    for i in range(nxlib.get_detector_number(root)):
         distance_key = 'instrument/detector' + str(i) + '/distance'
         if distance[i] is None:
             distance[i] = entry[distance_key].nxdata
@@ -458,10 +424,9 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
         # handle mask if norm normalization and substraction mask are differeent, they are merged
         mask_sum = np.logical_or(norm_mask, sub_mask)
         entry['instrument/detector' + str(i) + '/pixel_mask'] = mask_sum
-        entry['instrument/detector' + str(i) + 'pixel_mask_applied'] = True
+        entry['instrument/detector' + str(i) + '/pixel_mask_applied'] = False
 
         data = nx.NXdata()
-        # TODO : check if mask are ok
         # data.nxsignal = nx.NXfield(np.ma.masked_array(fs.nxsignal.nxdata, mask=mask_sum)
         #                            , name='I', attrs={'units': r'cm$^{-1}$'})
         data.nxsignal = nx.NXfield(fs.nxsignal.nxdata,
@@ -480,10 +445,10 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
 
 
 @nxlib.treatment_function(new_entry=True)
-def azimutal_integration(root: nx.NXroot, bins: = None) -> None:
+def azimutal_integration(root: nx.NXroot, bins: int = None) -> None:
     last_key = nxlib.get_last_entry_key(root)
     entry = root[last_key]
-    nDet = get_detector_number(root)
+    nDet = nxlib.get_detector_number(root)
     # format bins list in order to remove as much bugs as possible bugs due to bad typing
     if type(bins) != list:
         bins = [bins]
@@ -506,6 +471,11 @@ def azimutal_integration(root: nx.NXroot, bins: = None) -> None:
             error = None
         if bins[i] is None:
             bins[i] = get_default_reduction_parameters(root)['bins'][i]
+        # get signal units
+        sig_unit = ''
+        if 'units' in entry['data' + str(i)].nxsignal.attrs:
+            sig_unit = entry['data' + str(i)].nxsignal.attrs['units']
+
         del entry['data' + str(i)]
         r, intensity, sigma, dr = flib.regiso(m, mask_data, x0, y0, x_pixel_size, y_pixel_size,
                                               bins[i], error=error)
@@ -513,12 +483,10 @@ def azimutal_integration(root: nx.NXroot, bins: = None) -> None:
         distance = entry['instrument/detector' + str(i) + '/distance'].nxdata
         theta = np.arctan(r/distance)
         q = 4 * np.pi / wavelength * np.sin(theta / 2)
-
-    # new_entry.data = nx.NXdata(attrs={'interpretation': 'spectrum',
-    #                                   'signal': 'I', 'axes': ['Q']})
         entry['data'+str(i)] = nx.NXdata()
         # new_entry.data.I = nx.NXfield(i, units='counts')  # uncertainties='I_errors'
-        entry['data'+str(i)].nxsignal = nx.NXfield(intensity, name='counts', attrs={'interpretation': 'spectrum'})
+        entry['data'+str(i)].nxsignal = nx.NXfield(intensity, name=signal_key, attrs={'interpretation': 'spectrum',
+                                                                                    'units': sig_unit})
         entry['data'+str(i)].nxerrors = sigma
         entry['data'+str(i)].nxaxes = nx.NXfield(q, name='Q', attrs={'units': '1/A'})
         # entry['data'+str(i)].r_errors = nx.NXfield(dr, attrs={'units': 'mm'})
@@ -532,11 +500,9 @@ def azimutal_integration(root: nx.NXroot, bins: = None) -> None:
 def treat_normalization_package(norm_file: str) -> None:
     """
     Substract the water file stored within the normalization packaged file
-    Args:
-        norm_file: Normalization file
 
-    Returns:
-
+    :param norm_file: filepath of the nexus normalization file
+    :type norm_file: str
     """
     def delta(u, a):
         if u == 1:
@@ -565,7 +531,7 @@ def treat_normalization_package(norm_file: str) -> None:
     water_entry = norm_root['water_substracted']
     transmission = water_entry.sample.transmission.nxdata
 
-    for i in range(get_detector_number(norm_root)):
+    for i in range(nxlib.get_detector_number(norm_root)):
         distance_key = 'instrument/detector' + str(i) + '/distance'
         distance = water_entry[distance_key].nxdata
         i_water = water_entry['data'+str(i)]
@@ -662,12 +628,12 @@ def normalization_factor(root: nx.NXroot, factor: float = None) -> None:
     """
     Apply a multiplcation factor to the current data
     :param root: NXroot data
+    :type root: NXroot
     :param factor: multiplication factor applied to each detector. Any missing factor within the list is assumed to be 1.
-    :type factor: Union[list, float]
-    :
+    :type factor: Union[list,float]
     :return:
     """
-    nDet = get_detector_number(root)
+    nDet = nxlib.get_detector_number(root)
     if type(factor) != list:
         factor = [factor]
     while len(factor) < nDet:
@@ -683,48 +649,73 @@ def normalization_factor(root: nx.NXroot, factor: float = None) -> None:
     return
 
 
-#TODO : finish
 @nxlib.treatment_function(new_entry=True)
-def cut(root: nx.NXroot, xmin: list = None, xmax: list = None) -> None:
-    nDet = get_detector_number(root)
-
-    if type(xmin) != list:
-        xmin = [xmin]
-    while len(xmin) < nDet:
-        xmin.append(None)
-    if len(xmin) > nDet:
-        xmax = xmin[:nDet]
-
-    if type(xmax) != list:
-        xmin = [xmax]
-    while len(xmax) < nDet:
-        xmax.append(None)
-    if len(xmax) > nDet:
-        xmax = xmax[:nDet]
+def cut(root: nx.NXroot, xmin: float = None, xmax: float = None, detector_number: int = 0) -> None:
+    """
+    Cut 1D scattering spectra between xmin and xmax on a given detector
+    :param root: data file NXroot
+    :param xmin: lower bound
+    :type xmin: float
+    :param xmax: upper bound
+    :type xmax: float
+    :param detector_number: detector number of identifiaction (default is 0, corresponding to centra detector)
+    :type detector_number: int, optional
+    :return:
+    """
     last_key = nxlib.get_last_entry_key(root)
     entry = root[last_key]
-    for i in range(nDet):
-        pass
-    # if np.ndim(entry.data.nxsignal.nxdata) == 1:
-    #     x = entry.data.nxaxes[0].nxdata
-    #     if xmin is None:
-    #         xmin = np.min(x)
-    #     if xmax is None:
-    #         xmax = np.max(x)
-    #     index1 = np.argwhere(x >= xmin)
-    #     index2 = np.argwhere(x <= xmax)
-    #     index = np.intersect1d(index1, index2)
-    #     data = nx.NXdata()
-    #     data.nxsignal = entry.data.nxsignal[index]
-    #     data.nxaxes = entry.data.nxaxes[0][index]
-    #     if entry.data.signal + '_errors' in entry.data:
-    #         i_errors = entry.data[entry.data.signal + '_errors'].nxdata[index]
-    #         data.nxerrors = i_errors
-    #
-    #     if entry.data.axes[0] + '_errors' in entry.data:
-    #        x_errors_key = entry.data.axes[0] + '_errors'
-    #        data.insert(entry.data[x_errors_key][index], name=x_errors_key)
-    #
-    #     del entry['data']
-    #     entry.data = data
-    #     return
+    data = entry['data' + str(detector_number)]
+    if np.ndim(data.nxsignal.nxdata) == 1:
+        x = data.nxaxes[0].nxdata
+        if xmin is None:
+            xmin = np.min(x)
+        if xmax is None:
+            xmax = np.max(x)
+        index1 = np.argwhere(x >= xmin)
+        index2 = np.argwhere(x <= xmax)
+        index = np.intersect1d(index1, index2)
+        data_cut = data[np.min(index):np.max(index)]
+        # data_cut.nxsignal = data.nxsignal[index]
+        # data_cut.nxaxes = data.nxaxes[0][index]
+        # if data.signal + '_errors' in data:
+        #     i_errors = data[data.signal + '_errors'].nxdata[index]
+        #     data_cut.nxerrors = i_errors
+        #
+        # if data.axes[0] + '_errors' in data:
+        #     x_errors_key = data.axes[0] + '_errors'
+        #     data_cut.insert(data[x_errors_key][index], name=x_errors_key)
+
+        del entry['data' + str(detector_number)]
+        entry['data' + str(detector_number)] = data_cut
+        return
+
+
+# TODO : finish this
+@nxlib.treatment_function(output_file=True, new_entry=False)
+def concat(concat_file, *args):
+    """
+    Concatenate 1D data files
+    :param concat_file: file path of the generated concatenated file
+    :param args: data file paths to be concatenated
+    :return:
+    """
+    if len(args) <= 1:
+        raise ValueError("More than one file is needed to be concatenated")
+    root = nx.nxload(args[0], mode='r')
+    new_root = nx.nxload(concat_file, mode='w')
+    last_entry_key = nxlib.get_last_entry_key(root)
+    nxlib.copy_entry(new_root, root, 'entry0', last_entry_key)
+    data_key = nxlib.get_nxdata_key(root, last_entry_key)
+    root.close()
+    for key in data_key:
+        nxdataList = []
+        del new_root['entry0/' + key]
+        for file in args:
+            root = nx.nxload(file, mode='r')
+            last_entry_key = nxlib.get_last_entry_key(root)
+            nxdataList.append(root[last_entry_key + '/' + key])
+            root.close()
+        nxdata_conc = nxlib.concatnxdata(nxdataList)
+        new_root['entry0/' + key] = nxdata_conc
+        new_root.close()
+    return

@@ -22,6 +22,7 @@ class TestDetectorNumber(unittest.TestCase):
         print(dic)
 
     def test_sansllb(self):
+        pass
     #     # sansLLB
     #     file = '/home/achennev/Documents/PA20-PSI/sans-llb_markV2.hdf'
     #     root = nx.nxload(file)
