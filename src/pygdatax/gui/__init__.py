@@ -1639,8 +1639,6 @@ class FileBrowserLineWidget(qt.QWidget):
             self.fileChanged.emit(text)
 
 
-
-
 if __name__ == "__main__":
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
     from pygdatax.instruments import sansllb
