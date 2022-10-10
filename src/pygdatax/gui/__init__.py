@@ -1595,6 +1595,52 @@ class CustomFitAction(FitAction):
         return window
 
 
+class FileBrowserLineWidget(qt.QWidget):
+    fileChanged = qt.pyqtSignal(str)
+
+    def __init__(self, label='file:', directory="", extensions="All files (*.*)", parent=None):
+        super(FileBrowserLineWidget, self).__init__(parent=parent)
+        self.directory = directory
+        self.extensions = extensions
+        self.label = label
+        self.fileLineEdit = qt.QLineEdit(parent=self)
+        self.setToolTip("press enter to validate file path²")
+        self.browseButton = qt.QPushButton()
+        self.browseButton.setIcon(getQIcon('directory.ico'))
+
+        layout = qt.QHBoxLayout()
+        layout.addWidget(qt.QLabel(self.label))
+        layout.addWidget(self.fileLineEdit)
+        layout.addWidget(self.browseButton)
+        self.setLayout(layout)
+
+        # connect signal
+        self.browseButton.clicked.connect(self.browse_file)
+        self.fileLineEdit.editingFinished.connect(self.on_textChanged)
+
+    def browse_file(self):
+        if os.path.exists(self.directory):
+            dirname = self.directory
+        else:
+            dirname = os.path.expanduser("~")
+        fname, ext = qt.QFileDialog.getOpenFileName(self, self.label, dirname, self.extensions,
+                                                    options=qt.QFileDialog.DontUseNativeDialog)
+        if fname:
+            self.fileLineEdit.setStyleSheet("color: black")
+            self.fileLineEdit.setText(fname)
+            self.directory = os.path.dirname(fname)
+
+    def on_textChanged(self):
+        text = self.fileLineEdit.text()
+        if not os.path.exists(text):
+            self.fileLineEdit.setStyleSheet("color: red")
+        else:
+            self.fileLineEdit.setStyleSheet("color: black")
+            self.fileChanged.emit(text)
+
+
+
+
 if __name__ == "__main__":
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
     from pygdatax.instruments import sansllb
@@ -1609,31 +1655,32 @@ if __name__ == "__main__":
     # splash.show()
     # app.processEvents()
     #
-    warnings.filterwarnings("ignore", category=mplDeprecation)
-
-    def fit_distance_and_offset(x, distance, offset):
-        """
-        fitting function for the specular postion
-        Args:
-            x: goniometer position in degree
-            distance: sample to detector distance
-            offset: goniometer offset in degree
-
-        Returns:
-
-        """
-        # 0.172 is the pixel size in mm
-        return tan(2 * deg2rad(x - offset)) * distance / 0.172
-
-
-    fitm = FitManager()
-    # FITMANAGER.loadtheories(fittheories)
-    fitm.addtheory("fun2",
-                   function=fit_distance_and_offset,
-                   parameters=["distance", "offset"]
-                   )
-    # w = FitWidget(fitmngr=fitm)
-    w = DataView(fitmanager=fitm)
+    # warnings.filterwarnings("ignore", category=mplDeprecation)
+    #
+    # def fit_distance_and_offset(x, distance, offset):
+    #     """
+    #     fitting function for the specular postion
+    #     Args:
+    #         x: goniometer position in degree
+    #         distance: sample to detector distance
+    #         offset: goniometer offset in degree
+    #
+    #     Returns:
+    #
+    #     """
+    #     # 0.172 is the pixel size in mm
+    #     return tan(2 * deg2rad(x - offset)) * distance / 0.172
+    #
+    #
+    # fitm = FitManager()
+    # # FITMANAGER.loadtheories(fittheories)
+    # fitm.addtheory("fun2",
+    #                function=fit_distance_and_offset,
+    #                parameters=["distance", "offset"]
+    #                )
+    # # w = FitWidget(fitmngr=fitm)
+    # w = DataView(fitmanager=fitm)
+    w = FileBrowserLineWidget(label='file')
     w.show()
     # w.get_commandLine()
 
