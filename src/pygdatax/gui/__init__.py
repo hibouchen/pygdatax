@@ -1434,14 +1434,6 @@ class DataView3Dectectors(PlotWindow):
         return value
 
 
-# TODO: finish it
-class TreatmentWorksheetWidget(qt.QWidget):
-
-    def __init__(self, parent=None):
-        super(TreatmentWorksheetWidget, self).__init__(parent=parent)
-
-
-
 # class TreatmentWidget(qt.QWidget):
 #     stackCommandClicked = qt.pyqtSignal(str)
 #     runClicked = qt.pyqtSignal(str)
@@ -1604,7 +1596,8 @@ class FileBrowserLineWidget(qt.QWidget):
         self.extensions = extensions
         self.label = label
         self.fileLineEdit = qt.QLineEdit(parent=self)
-        self.setToolTip("press enter to validate file path²")
+        self.fileLineEdit.setToolTip("press enter to validate file path")
+        self.fileLineEdit.setStyleSheet("color: red")
         self.browseButton = qt.QPushButton()
         self.browseButton.setIcon(getQIcon('directory.ico'))
 

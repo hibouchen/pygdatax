@@ -73,6 +73,7 @@ def set_offset(root: nx.NXroot, offset: float = None) -> None:
     if offset is not None:
         root.raw_data.sample.offset = offset
 
+
 @nxlib.rxtreatment_function
 def set_chi(root: nx.NXroot, chi: float = None) -> None:
     """

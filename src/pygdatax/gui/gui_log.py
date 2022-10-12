@@ -82,6 +82,7 @@ def omScanLin(x, height, om0, width):
     y[index] = 2*-height/width*np.abs(x[index]-om0)+height
     return y
 
+
 def estimate_omScanLin(x, y):
     height = np.max(y)
     om0 = x[np.argmax(y)]
