@@ -331,7 +331,14 @@ class EdfRxTreatmentWidget(qt.QWidget):
             # offset is already set
             xeussrx.compute_ref(outputFullPath)
             self.treatementPerformed.emit(outputFullPath)
-        except:
+
+        except (ValueError, TypeError, SyntaxError) as error:
+            print('command failed : %s ' % error)
+            print("treatment could not be performed")
+        except nx.NeXusError as error:
+            print('Nexus error : %s'% error)
+            print("treatment could not be performed")
+        else:
             print("treatment could not be performed")
         qt.QApplication.restoreOverrideCursor()
 
@@ -1246,10 +1253,10 @@ class XeussRxMainWindow(qt.QMainWindow):
                         print(cmd)
                         eval(cmd)
                         # self.treeWidget._synchronizeH5pyObject(h5file)
-                    except (ValueError, TypeError) as error:
+                    except (ValueError, TypeError, SyntaxError) as error:
                         print('command failed : %s ' % error)
                     except nx.NeXusError as error:
-                        print(('Nexus error : %s') % error)
+                        print('Nexus error : %s' % error)
 
                     # else:
                     #     print('command : ' + cmd + 'not performed on:' + filename)
