@@ -33,7 +33,7 @@ def crop_image(m, corners):
     if i1 == i2:
         i2 += 1
     if j1 == j2:
-        j2 +=1
+        j2 += 1
     cropM = m[j1:j2, i1:i2]
     return cropM
 
@@ -464,6 +464,62 @@ def sum_over_roi(image, corners):
     result = sumCenter + sumTop + sumBottom
     return result
 
+
+def get_default_bins(x0: float, y0: float, xDim: int, yDim: int) -> int:
+    """
+    Compute the default number of bin for azimutal integration.
+    Here, this number is the maximal distance (in pixels) of the beam center to the image edges
+    Args:
+        x0: horizontal beam center (in pixels)
+        y0: vertical beam center (in pixels)
+        xDim: horizontal size of the image (in pixels)
+        yDim: vertical size of the image (in pixels)
+    Returns:
+        bins integer
+    """
+    bottom_left = x0**2 + y0**2
+    bottom_right = (x0-xDim)**2 + y0**2
+    upper_left = x0**2 + (y0-yDim)**2
+    upper_right = (x0-xDim)**2 + (y0-yDim)**2
+    lmax = np.max(np.array([bottom_left, bottom_right, upper_left, upper_right],
+                           dtype=float)
+                  )
+    if lmax == bottom_left:
+        if y0 / x0 * xDim > yDim:
+            x_int = yDim / y0 * x0
+            y_int = yDim
+        else:
+            x_int = xDim
+            y_int = y0 / x0 * xDim
+        l_int = x_int**2 + y_int**2
+    elif lmax == bottom_right:
+        if y0 * xDim / (xDim-x0) > yDim:
+            x_int = xDim - yDim / y0 * (xDim-x0)
+            y_int = yDim
+        else:
+            x_int = 0
+            y_int = y0 * xDim / (xDim-x0)
+        l_int = (x_int-xDim)**2 + y_int**2
+    elif lmax == upper_left:
+        if (y0 - yDim) / x0 * xDim + yDim < 0:
+            x_int = - yDim * x0 / (y0 - yDim)
+            y_int = 0
+        else:
+            x_int = xDim
+            y_int = (y0 - yDim) / x0 * xDim + yDim
+        l_int = x_int**2 + (y_int-yDim)**2
+    elif lmax == upper_right:
+        if (yDim - y0) / (xDim - x0) * -xDim + yDim < 0:
+            x_int = -yDim * (xDim - x0) / (yDim - y0) + xDim
+            y_int = 0
+        else:
+            x_int = 0
+            y_int = (yDim - y0) / (xDim - x0) * -xDim + yDim
+        l_int = (x_int-xDim)**2 + (y_int-xDim)**2
+    else:
+        raise ArithmeticError
+    ldiag = min(lmax, l_int)**0.5
+    return int(ldiag)
 
 if __name__ == '__main__':
    import matplotlib.pyplot as plt
