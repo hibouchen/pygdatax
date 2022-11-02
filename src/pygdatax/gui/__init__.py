@@ -1580,19 +1580,35 @@ class CustomFitAction(FitAction):
         # import done here rather than at module level to avoid circular import
         # FitWidget -> BackgroundWidget -> PlotWindow -> actions -> fit -> FitWidget
         from silx.gui.fit.FitWidget import FitWidget
-
         window = FitWidget(parent=self.plot, fitmngr=self.fitmanager)
         window.setWindowFlags(qt.Qt.Dialog)
         window.sigFitWidgetSignal.connect(self.handle_signal)
         return window
 
 
-class FileBrowserLineWidget(qt.QWidget):
+class FileBrowserWidget(qt.QWidget):
+    """
+    QWidget to select a file by typing its path or by using a file browser button.
+    By typing the path must be validated by pressing enter/return key. If the text is red, this means that the file does not exist
+    """
     fileChanged = qt.pyqtSignal(str)
 
     def __init__(self, label='file:', directory="", extensions="All files (*.*)", parent=None):
-        super(FileBrowserLineWidget, self).__init__(parent=parent)
-        self.directory = directory
+        """
+        Contruct the class
+        :param label: label of the file
+        :type label: str
+        :param directory: base directory for file browser button
+        :type directory: str
+        :param extensions: list of extension to be taken into account
+        :type extensions: str
+        :param parent: parent of the widget
+        """
+        super(FileBrowserWidget, self).__init__(parent=parent)
+        if os.path.isdir(directory):
+            self.directory = directory
+        else:
+            self.directory = os.path.expanduser("~")
         self.extensions = extensions
         self.label = label
         self.fileLineEdit = qt.QLineEdit(parent=self)
@@ -1612,11 +1628,7 @@ class FileBrowserLineWidget(qt.QWidget):
         self.fileLineEdit.editingFinished.connect(self.on_textChanged)
 
     def browse_file(self):
-        if os.path.exists(self.directory):
-            dirname = self.directory
-        else:
-            dirname = os.path.expanduser("~")
-        fname, ext = qt.QFileDialog.getOpenFileName(self, self.label, dirname, self.extensions,
+        fname, ext = qt.QFileDialog.getOpenFileName(self, self.label, self.directory, self.extensions,
                                                     options=qt.QFileDialog.DontUseNativeDialog)
         if fname:
             self.fileLineEdit.setStyleSheet("color: black")
@@ -1625,11 +1637,114 @@ class FileBrowserLineWidget(qt.QWidget):
 
     def on_textChanged(self):
         text = self.fileLineEdit.text()
-        if not os.path.exists(text):
+        if not os.path.isfile(text):
             self.fileLineEdit.setStyleSheet("color: red")
         else:
             self.fileLineEdit.setStyleSheet("color: black")
+            self.directory = os.path.dirname(text)
             self.fileChanged.emit(text)
+
+    def get_file(self):
+        return self.fileLineEdit.text()
+
+
+class DirectoryBrowserWidget(qt.QWidget):
+    directoryChanged = qt.pyqtSignal(str)
+
+    def __init__(self, label='directory:', directory="", parent=None):
+        super(DirectoryBrowserWidget, self).__init__(parent=parent)
+        if os.path.isdir(directory):
+            self.directory = directory
+        else:
+            self.directory = os.path.expanduser("~")
+        self.label = label
+        self.directoryLineEdit = qt.QLineEdit(parent=self)
+        self.directoryLineEdit.setToolTip("press enter to validate directory path")
+        self.directoryLineEdit.setStyleSheet("color: red")
+        self.browseButton = qt.QPushButton()
+        self.browseButton.setIcon(getQIcon('directory.ico'))
+
+        layout = qt.QHBoxLayout()
+        layout.addWidget(qt.QLabel(self.label))
+        layout.addWidget(self.directoryLineEdit)
+        layout.addWidget(self.browseButton)
+        self.setLayout(layout)
+
+        # connect signal
+        self.browseButton.clicked.connect(self.browse_file)
+        self.directoryLineEdit.editingFinished.connect(self.on_textChanged)
+
+    def browse_file(self):
+        fname = qt.QFileDialog.getExistingDirectory(self, self.label, self.directory,
+                                                    options=qt.QFileDialog.DontUseNativeDialog)
+        if fname:
+            self.directoryLineEdit.setStyleSheet("color: black")
+            self.directoryLineEdit.setText(fname)
+            self.directory = fname
+
+    def on_textChanged(self):
+        text = self.directoryLineEdit.text()
+        if not os.path.isdir(text):
+            self.directoryLineEdit.setStyleSheet("color: red")
+        else:
+            self.directoryLineEdit.setStyleSheet("color: black")
+            self.directory = os.path.dirname(text)
+            self.directoryChanged.emit(text)
+
+    def get_directory(self):
+        return self.directoryLineEdit.text()
+
+    def set_directory(self, dirname):
+        self.directoryLineEdit.setText(dirname)
+        self.directoryLineEdit.editingFinished.emit()
+
+
+class SaveFileBrowserWidget(qt.QWidget):
+    fileChanged = qt.pyqtSignal(str)
+
+    def __init__(self, label='save file:', directory="", extensions="All files (*.*)", parent=None):
+        super(SaveFileBrowserWidget, self).__init__(parent=parent)
+        if os.path.isdir(directory):
+            self.directory = directory
+        else:
+            self.directory = os.path.expanduser("~")
+        self.label = label
+        self.extension = extensions
+        self.fileLineEdit = qt.QLineEdit(parent=self)
+        self.fileLineEdit.setToolTip("press enter to validate directory path")
+        self.fileLineEdit.setStyleSheet("color: red")
+        self.browseButton = qt.QPushButton()
+        self.browseButton.setIcon(getQIcon('directory.ico'))
+
+        layout = qt.QHBoxLayout()
+        layout.addWidget(qt.QLabel(self.label))
+        layout.addWidget(self.fileLineEdit)
+        layout.addWidget(self.browseButton)
+        self.setLayout(layout)
+
+        # connect signal
+        self.browseButton.clicked.connect(self.browse_file)
+        self.fileLineEdit.editingFinished.connect(self.on_textChanged)
+
+    def browse_file(self):
+        fname, ext = qt.QFileDialog.getSaveFileName(self, self.label, self.directory, self.extensions,
+                                                    options=qt.QFileDialog.DontUseNativeDialog)
+        if fname:
+            self.fileLineEdit.setStyleSheet("color: black")
+            self.fileLineEdit.setText(fname)
+            self.directory = fname
+
+    def on_textChanged(self):
+        text = self.directoryLineEdit.text()
+        if not os.path.isdir(text):
+            self.directoryLineEdit.setStyleSheet("color: red")
+        else:
+            self.directoryLineEdit.setStyleSheet("color: black")
+            self.directory = os.path.dirname(text)
+            self.directoryChanged.emit(text)
+
+    def get_directory(self):
+        return self.directoryLineEdit.text()
 
 
 if __name__ == "__main__":
@@ -1671,7 +1786,8 @@ if __name__ == "__main__":
     #                )
     # # w = FitWidget(fitmngr=fitm)
     # w = DataView(fitmanager=fitm)
-    w = FileBrowserLineWidget(label='file')
+    w = DirectoryBrowserLineWidget(label='file')
+
     w.show()
     # w.get_commandLine()
 
