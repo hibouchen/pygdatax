@@ -618,9 +618,9 @@ def concatenate(outputFile: str, fileList: list) -> str:
                     r_fp.append(root.reflectivity.data_corr.R_corr.nxdata)
                     dr_fp.append(root.reflectivity.data_corr.R_corr_errors.nxdata)
 
-    q_concat = np.array(q_concat).flatten()
-    r_concat = np.array(r_concat).flatten()
-    dr_concat = np.array(dr_concat).flatten()
+    q_concat = np.concatenate(q_concat)
+    r_concat = np.concatenate(r_concat)
+    dr_concat = np.concatenate(dr_concat)
     # sort arrays
     indexes = np.argsort(q_concat)
     q_concat = q_concat[indexes]
