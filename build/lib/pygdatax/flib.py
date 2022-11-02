@@ -29,6 +29,8 @@ def crop_image(m, corners):
     i1 = max(int(corners[0]), 0)
     i2 = min(int(corners[2]), m.shape[1])
     j1 = max(int(corners[1]), 0)
+    # if j1 is above 1043 (height of image)
+    j1 = min(j1, m.shape[0]-1)
     j2 = min(int(corners[3]), m.shape[0])
     if i1 == i2:
         i2 += 1
@@ -355,7 +357,7 @@ def getSpecularPostion(m, x0, y0, roi_width, roi_height, om, distance, chi=0,
         yMax: vertical position of the maximum intensity
 
     """
-    x1, y1, x2, y2 = get_roi(x0, y0, roi_width+extraWidth, roi_height/extraHeight,
+    x1, y1, x2, y2 = get_roi(x0, y0, roi_width+extraWidth, roi_height+extraHeight,
                              om, distance, pixel_size=0.172, chi=chi)
     cropM = crop_image(m, [x1, y1, x2, y2])
 

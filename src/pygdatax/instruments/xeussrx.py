@@ -588,6 +588,47 @@ def fit_distance_and_offset(root: nx.NXroot, fit_distance: bool = True, fit_offs
         del root['reflectivity/fit_specular_position']
     root.reflectivity.fit_specular_position = fitData
 
+@nxlib.rxtreatment_function
+def delete_range(root: nx.NXroot, xmin: float = 0, xmax: float = 2):
+    """
+    Remove specular reflectivity data points within a given range
+    :param root: NXroot
+    :param xmin: lower bound
+    :type xmin: float
+    :param xmax: upper bound
+    :type xmax: float
+    :return:
+    """
+    if 'reflectivity' in root.keys():
+        if 'data' in root.reflectivity.keys():
+            q = root.reflectivity.data.Q.nxdata
+            r = root.reflectivity.data.R.nxdata
+            dr = root.reflectivity.data.R_errors.nxdata
+            index1 = np.nonzero(q <= xmin)
+            index2 = np.nonzero(q >= xmax)
+            q_new = np.concatenate([q[index1], q[index2]])
+            r_new = np.concatenate([r[index1], r[index2]])
+            dr_new = np.concatenate([dr[index1], dr[index2]])
+            data = nx.NXdata(nx.NXfield(r_new, name='R'), axes=[nx.NXfield(q_new, name='Q', attrs={'units': r'$\AA^{-1}$'})],
+                             errors=dr_new)
+            del root['reflectivity/data']
+            root.reflectivity.data = data
+
+        if 'data_corr' in root.reflectivity.keys():
+            q = root.reflectivity.data_corr.Q.nxdata
+            r = root.reflectivity.data_corr.R.nxdata
+            dr = root.reflectivity.data_corr.R_errors.nxdata
+            index1 = np.nonzero(q >= xmin)
+            index2 = np.nonzero(q <= xmax)
+            q_new = np.concatenate([q[index1], q[index2]])
+            r_new = np.concatenate([r[index1], r[index2]])
+            dr_new = np.concatenate([dr[index1], dr[index2]])
+            data_corr = nx.NXdata(nx.NXfield(r_new, name='R'),
+                                  axes=[nx.NXfield(q_new, name='Q', attrs={'units': r'$\AA^{-1}$'})],
+                                  errors=dr_new)
+            del root['reflectivity/data_corr']
+            root.reflectivity.data_corr = data_corr
+
 
 # @nxlib.rxtreatment_function(output_file=True)
 def concatenate(outputFile: str, fileList: list) -> str:

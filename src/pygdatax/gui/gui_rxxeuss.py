@@ -336,10 +336,10 @@ class EdfRxTreatmentWidget(qt.QWidget):
             print('command failed : %s ' % error)
             print("treatment could not be performed")
         except nx.NeXusError as error:
-            print('Nexus error : %s'% error)
+            print('Nexus error : %s' % error)
             print("treatment could not be performed")
-        else:
-            print("treatment could not be performed")
+        # else:
+        #     print("treatment could not be performed")
         qt.QApplication.restoreOverrideCursor()
 
     def set_directory(self):
