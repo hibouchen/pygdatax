@@ -437,9 +437,9 @@ class EdfViewerRX(gui.DataView):
 
     def displayEdf(self, file):
         self.clearCurves()
-        self.setKeepDataAspectRatio(True)
         self.setXAxisLogarithmic(False)
         self.setYAxisLogarithmic(False)
+        self.setKeepDataAspectRatio(True)
         dataObj = fabio.open(file)
         data = dataObj.data
         self.addImage(data)
