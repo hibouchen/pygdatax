@@ -543,7 +543,7 @@ def save_as_txt(root: nx.NXroot) -> None:
         # remove nan
         index = ~np.isnan(dy)
         mat = np.stack((x[index], y[index], dy[index]))
-        newfile = root.file_name.split('.')[0] + '.txt'
+        newfile = root._file.filename.split('.')[0] + '.txt'
         header = 'Q \t R \t dR'
         np.savetxt(newfile, mat.transpose(), delimiter='\t', header=header)
         if 'data_corr' in root.reflectivity:
@@ -553,7 +553,7 @@ def save_as_txt(root: nx.NXroot) -> None:
             # remove nan
             index = ~np.isnan(dy)
             mat = np.stack((x[index], y[index], dy[index]))
-            newfile = root.file_name.split('.')[0] + '_corr' + '.txt'
+            newfile = root._file.filename.split('.')[0] + '_corr' + '.txt'
             header = 'Q \t R_corrected \t dR_corrected '
             np.savetxt(newfile, mat.transpose(), delimiter='\t', header=header)
 
