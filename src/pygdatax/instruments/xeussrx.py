@@ -686,10 +686,12 @@ def concatenate(outputFile: str, fileList: list) -> str:
     q_concat = q_concat[indexes]
     r_concat = r_concat[indexes]
     dr_concat = dr_concat[indexes]
+
     # footprint corrected reflectivity
-    q_fp = np.array(q_fp).flatten()
-    r_fp = np.array(r_fp).flatten()
-    dr_fp = np.array(dr_fp).flatten()
+    q_fp = np.concatenate(q_fp)
+    r_fp = np.concatenate(r_fp)
+    dr_fp = np.concatenate(dr_fp)
+    # sort array
     indexes = np.argsort(q_fp)
     q_fp = q_fp[indexes]
     r_fp = r_fp[indexes]
