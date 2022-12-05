@@ -663,7 +663,7 @@ def concatenate(outputFile: str, fileList: list) -> str:
                     q_concat.append(root.reflectivity.data.Q.nxdata)
                     r_concat.append(root.reflectivity.data.R.nxdata)
                     dr_concat.append(root.reflectivity.data.R_errors.nxdata)
-                if 'data_corr' in root.keys():
+                if 'data_corr' in root.reflectivity.keys():
                     q_fp.append(root.reflectivity.data_corr.Q.nxdata)
                     r_fp.append(root.reflectivity.data_corr.R_corr.nxdata)
                     dr_fp.append(root.reflectivity.data_corr.R_corr_errors.nxdata)
