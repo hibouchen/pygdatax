@@ -625,8 +625,8 @@ def delete_range(root: nx.NXroot, xmin: float = 0, xmax: float = 2):
 
         if 'data_corr' in root.reflectivity.keys():
             q = root.reflectivity.data_corr.Q.nxdata
-            r = root.reflectivity.data_corr.R.nxdata
-            dr = root.reflectivity.data_corr.R_errors.nxdata
+            r = root.reflectivity.data_corr.R_corr.nxdata
+            dr = root.reflectivity.data_corr.R_corr_errors.nxdata
             index1 = np.nonzero(q >= xmin)
             index2 = np.nonzero(q <= xmax)
             q_new = np.concatenate([q[index1], q[index2]])
