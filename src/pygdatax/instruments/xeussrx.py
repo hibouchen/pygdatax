@@ -625,14 +625,14 @@ def delete_range(root: nx.NXroot, xmin: float = 0, xmax: float = 2):
 
         if 'data_corr' in root.reflectivity.keys():
             q = root.reflectivity.data_corr.Q.nxdata
-            r = root.reflectivity.data_corr.R.nxdata
-            dr = root.reflectivity.data_corr.R_errors.nxdata
-            index1 = np.nonzero(q >= xmin)
-            index2 = np.nonzero(q <= xmax)
+            r = root.reflectivity.data_corr.R_corr.nxdata
+            dr = root.reflectivity.data_corr.R_corr_errors.nxdata
+            index1 = np.nonzero(q <= xmin)
+            index2 = np.nonzero(q >= xmax)
             q_new = np.concatenate([q[index1], q[index2]])
             r_new = np.concatenate([r[index1], r[index2]])
             dr_new = np.concatenate([dr[index1], dr[index2]])
-            data_corr = nx.NXdata(nx.NXfield(r_new, name='R'),
+            data_corr = nx.NXdata(nx.NXfield(r_new, name='R_corr'),
                                   axes=[nx.NXfield(q_new, name='Q', attrs={'units': r'$\AA^{-1}$'})],
                                   errors=dr_new)
             del root['reflectivity/data_corr']
