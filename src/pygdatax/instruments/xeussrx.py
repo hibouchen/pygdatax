@@ -228,7 +228,7 @@ def cut(root: nx.NXroot, xmin: float = None, xmax: float = None) -> None:
             index1 = np.nonzero(q >= xmin)
             index2 = np.nonzero(q <= xmax)
             index = np.intersect1d(index1, index2)
-            data_corr = nx.NXdata(nx.NXfield(r[index], name='R'), axes=[nx.NXfield(q[index], name='Q', attrs={'units': r'$\AA^{-1}$'})],
+            data_corr = nx.NXdata(nx.NXfield(r[index], name='R_corr'), axes=[nx.NXfield(q[index], name='Q', attrs={'units': r'$\AA^{-1}$'})],
                              errors=dr[index])
             del root['reflectivity/data_corr']
             root.reflectivity.data_corr = data_corr
