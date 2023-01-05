@@ -2,7 +2,7 @@ import sys
 import os
 import warnings
 
-from matplotlib import mplDeprecation
+# from matplotlib import mplDeprecation
 import numpy as np
 import fabio
 from silx.gui import qt, colors
@@ -402,7 +402,7 @@ class XeussMainWindow(qt.QMainWindow):
 def main():
     # unlock hdf5 files for file access during plotting
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
-    warnings.filterwarnings("ignore", category=mplDeprecation)
+    # warnings.filterwarnings("ignore", category=mplDeprecation)
     app = qt.QApplication([])
     # sys.excepthook = qt.exceptionHandler
     window = XeussMainWindow()
@@ -424,8 +424,8 @@ if __name__ == "__main__":
     # splash.show()
     # app.processEvents()
     #
-    warnings.filterwarnings("ignore", category=mplDeprecation)
-    ##################################################################
+    # warnings.filterwarnings("ignore", category=mplDeprecation)
+    ############################################################s######
     window = XeussMainWindow()
     window.show()
     folder = '/home/achennev/Bureau/PIL pour tiago/PIL NP/2021-07-21_TOC'
