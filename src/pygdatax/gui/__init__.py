@@ -3,7 +3,7 @@ import os
 import shutil
 import warnings
 
-from matplotlib import mplDeprecation
+# from matplotlib import mplDeprecation
 import numpy as np
 import fabio
 import silx.gui.hdf5
