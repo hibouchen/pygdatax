@@ -55,11 +55,11 @@ def regisoPyFAI(data, mask, x0, y0, pixel_size, bins, distance, wavelength):
 
 # TODO: handle inf and nan pixels
 def regiso(data, mask, x0, y0, x_pixel_size, y_pixel_size, bins, error=None):
-    y, x = np.indices(data.shape, dtype=np.float)
+    y, x = np.indices(data.shape, dtype='float')
     y = (y-y0)*y_pixel_size
     x = (x-x0)*x_pixel_size
     r_grid = np.ma.masked_array(data=np.sqrt(x**2+y**2), mask=mask).compressed()
-    masked_data = np.ma.masked_array(data=data, mask=mask, dtype=np.float).compressed()
+    masked_data = np.ma.masked_array(data=data, mask=mask, dtype='float').compressed()
     # masked_data = np.ma.masked_invalid(masked_data)
     if bins is None:
         maxd = np.max(r_grid)
@@ -74,7 +74,7 @@ def regiso(data, mask, x0, y0, x_pixel_size, y_pixel_size, bins, error=None):
     if error is None:
         di = np.sqrt(intensity*counts)/counts
     else:
-        masked_error = np.ma.masked_array(data=error, mask=mask, dtype=np.float).compressed()
+        masked_error = np.ma.masked_array(data=error, mask=mask, dtype='float').compressed()
         di = np.sqrt(np.bincount(indexes, weights=masked_error**2)[1:]) / counts
     # TODO: check error bar on r
     dr = np.sqrt(r_square-r_mean**2+1/12)  # 1/12 is the variance of one pixel

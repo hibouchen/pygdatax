@@ -2,7 +2,6 @@ import sys
 import os
 import warnings
 
-# from matplotlib import mplDeprecation
 import numpy as np
 import fabio
 from silx.gui import qt, colors
@@ -402,7 +401,6 @@ class XeussMainWindow(qt.QMainWindow):
 def main():
     # unlock hdf5 files for file access during plotting
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
-    # warnings.filterwarnings("ignore", category=mplDeprecation)
     app = qt.QApplication([])
     # sys.excepthook = qt.exceptionHandler
     window = XeussMainWindow()
@@ -415,31 +413,12 @@ def main():
 
 if __name__ == "__main__":
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
-    from pygdatax.instruments import sansllb
     app = qt.QApplication([])
-    # splash_pix = qt.QPixmap('/home/achennev/python/pygdatax/src/pygdatax/resources/empty_cell.png')
-    #
-    # splash = qt.QSplashScreen(splash_pix, qt.Qt.WindowStaysOnTopHint)
-    # splash.setMask(splash_pix.mask())
-    # splash.show()
-    # app.processEvents()
-    #
-    # warnings.filterwarnings("ignore", category=mplDeprecation)
-    ############################################################s######
     window = XeussMainWindow()
     window.show()
     folder = '/home/achennev/Bureau/PIL pour tiago/PIL NP/2021-07-21_TOC'
-    folder = '/home/achennev/Documents/xeuss/Test_PolarCut'
+    # folder = '/home/achennev/Documents/xeuss/Test_PolarCut'
     window.fileSurvey.directoryLineEdit.setText(folder)
-    ####################################################################
-    # test 3 detector view
-    #####################################################################
-    ############################################################################
-    # w.set_function_decription(moduledescription.FunctionDescription(sansllb.make_reduction_package))
-    # w.show()
-    # w.get_commandLine()
-
-    # splash.finish(window)
     result = app.exec_()
     app.deleteLater()
     sys.exit(result)
