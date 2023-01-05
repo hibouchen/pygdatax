@@ -27,6 +27,7 @@ required_packages = [
     'ipython'
 ]
 
+
 setup(
     name='pygdatax',
     version='0.2.8',
