@@ -228,7 +228,7 @@ def cut(root: nx.NXroot, xmin: float = None, xmax: float = None) -> None:
             index1 = np.nonzero(q >= xmin)
             index2 = np.nonzero(q <= xmax)
             index = np.intersect1d(index1, index2)
-            data_corr = nx.NXdata(nx.NXfield(r[index], name='R'), axes=[nx.NXfield(q[index], name='Q', attrs={'units': r'$\AA^{-1}$'})],
+            data_corr = nx.NXdata(nx.NXfield(r[index], name='R_corr'), axes=[nx.NXfield(q[index], name='Q', attrs={'units': r'$\AA^{-1}$'})],
                              errors=dr[index])
             del root['reflectivity/data_corr']
             root.reflectivity.data_corr = data_corr
@@ -625,14 +625,14 @@ def delete_range(root: nx.NXroot, xmin: float = 0, xmax: float = 2):
 
         if 'data_corr' in root.reflectivity.keys():
             q = root.reflectivity.data_corr.Q.nxdata
-            r = root.reflectivity.data_corr.R.nxdata
-            dr = root.reflectivity.data_corr.R_errors.nxdata
-            index1 = np.nonzero(q >= xmin)
-            index2 = np.nonzero(q <= xmax)
+            r = root.reflectivity.data_corr.R_corr.nxdata
+            dr = root.reflectivity.data_corr.R_corr_errors.nxdata
+            index1 = np.nonzero(q <= xmin)
+            index2 = np.nonzero(q >= xmax)
             q_new = np.concatenate([q[index1], q[index2]])
             r_new = np.concatenate([r[index1], r[index2]])
             dr_new = np.concatenate([dr[index1], dr[index2]])
-            data_corr = nx.NXdata(nx.NXfield(r_new, name='R'),
+            data_corr = nx.NXdata(nx.NXfield(r_new, name='R_corr'),
                                   axes=[nx.NXfield(q_new, name='Q', attrs={'units': r'$\AA^{-1}$'})],
                                   errors=dr_new)
             del root['reflectivity/data_corr']
@@ -687,20 +687,28 @@ def concatenate(outputFile: str, fileList: list) -> str:
     r_concat = r_concat[indexes]
     dr_concat = dr_concat[indexes]
 
-    # footprint corrected reflectivity
-    q_fp = np.concatenate(q_fp)
-    r_fp = np.concatenate(r_fp)
-    dr_fp = np.concatenate(dr_fp)
-    # sort array
-    indexes = np.argsort(q_fp)
-    q_fp = q_fp[indexes]
-    r_fp = r_fp[indexes]
-    dr_fp = dr_fp[indexes]
-    # remove nan
-    indexes = ~np.isnan(r_fp)
-    q_fp = q_fp[indexes]
-    r_fp = r_fp[indexes]
-    dr_fp = dr_fp[indexes]
+    if not q_fp:
+        pass
+    else:
+        # footprint corrected reflectivity
+        q_fp = np.concatenate(q_fp)
+        r_fp = np.concatenate(r_fp)
+        dr_fp = np.concatenate(dr_fp)
+        # sort array
+        indexes = np.argsort(q_fp)
+        q_fp = q_fp[indexes]
+        r_fp = r_fp[indexes]
+        dr_fp = dr_fp[indexes]
+        # remove nan
+        indexes = ~np.isnan(r_fp)
+        q_fp = q_fp[indexes]
+        r_fp = r_fp[indexes]
+        dr_fp = dr_fp[indexes]
+        
+        data = nx.NXdata(nx.NXfield(r_fp, name='R_corr'),
+                 axes=[nx.NXfield(q_fp, name='Q', attrs={"units": r'$\AA^{-1}$'})],
+                 errors=dr_fp)
+        root_concat.reflectivity.data_corr = data
 
     data = nx.NXdata(nx.NXfield(r_concat, name='R'),
                      axes=[nx.NXfield(q_concat, name='Q', attrs={"units": r'$\AA^{-1}$'})],
@@ -709,10 +717,7 @@ def concatenate(outputFile: str, fileList: list) -> str:
     root_concat.reflectivity.attrs['default'] = 'data'
     root_concat.attrs['default'] = 'reflectivity'
 
-    data = nx.NXdata(nx.NXfield(r_fp, name='R_corr'),
-                     axes=[nx.NXfield(q_fp, name='Q', attrs={"units": r'$\AA^{-1}$'})],
-                     errors=dr_fp)
-    root_concat.reflectivity.data_corr = data
+
     root_concat.raw_data = nx.NXentry()
     root = nx.nxload(fileList[0], mode='r')
     with root.nxfile:
