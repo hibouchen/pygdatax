@@ -3,6 +3,8 @@ from silx.gui.widgets.TableWidget import TableWidget, TableView
 import os
 from pygdatax.gui import FileBrowserWidget, DirectoryBrowserWidget, DataView
 from pygdatax.instruments.sans import make_reduction_package, treat_normalization_package
+from silx.gui.dialog.ImageFileDialog import ImageFileDialog
+from silx.gui.dialog.DatasetDialog import DatasetDialog
 
 
 class SpectraTable(TableWidget):
@@ -14,10 +16,15 @@ class SpectraTable(TableWidget):
         self.extension = extenstion
         self.setRowCount(3)
         self.setColumnCount(3)
-        action = qt.QAction(self)
-        action.setText('show data')
-        action.triggered.connect(self.show_data)
-        self.addAction(action)
+        showAction = qt.QAction(self)
+        showAction.setText('show data')
+        showAction.triggered.connect(self.show_data)
+        self.addAction(showAction)
+        browseAction = qt.QAction(self)
+        browseAction.setText('browse file')
+        browseAction.triggered.connect(self.browse_data)
+        self.addAction(browseAction)
+
         self.setColumnCount(4)
         self.setHorizontalHeaderLabels(['scatt', 'trans', 'trans_empty', 'tr value'])
         # self.setHorizontalHeaderLabels(['scatt', 'trans', 'tr value'])
@@ -36,6 +43,19 @@ class SpectraTable(TableWidget):
             if self._text_last_cell_clicked:
                 self.show_data_clicked.emit(os.path.join(self.directory, self._text_last_cell_clicked))
 
+    def browse_data(self):
+        index = self.currentIndex()
+        fileList, selectedFilters = qt.QFileDialog.getOpenFileNames(self, caption="open data", directory=self.directory, filter="Nexus File (*.nxs);; All (*.*)", options=qt.QFileDialog.DontUseNativeDialog)
+        # if self.directory:
+        #     dialog.setDirectory(self.directory)
+        if fileList:
+            ans = ""
+            for file in fileList:
+                ans += os.path.basename(file.split(".")[0])
+                ans += "+"
+            ans = ans[:-1]
+            self.setItem(index.row(), index.column(), qt.QTableWidgetItem(ans))
+
 
 class NormalizationTable(SpectraTable):
 
@@ -49,7 +69,6 @@ class NormalizationTable(SpectraTable):
         for i in range(self.rowCount()):
             for j in self.columnCount():
                 pass
-
 
     # TODO: code the set_transmission function of the normalization table
     def set_transmission(self, trList):
@@ -207,12 +226,17 @@ class ReductionPackageWidget(qt.QWidget):
         self.close()
 
 
+
+
+
+
 if __name__ == '__main__':
     import sys
 
     app = qt.QApplication([])
     folder = "/home/achennev/python/pygdatax/example_data/PAXY"
     w = ReductionPackageWidget(nDet=0, directory=folder)
+    # w = ReductionParametersTabWidget(nDet=0)
     w.show()
     result = app.exec_()
     app.deleteLater()
