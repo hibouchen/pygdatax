@@ -97,20 +97,6 @@ def set_transmission(root: nx.NXroot, trans_file: str = None, direct_beam_file: 
     :type roi: list
     :return:
     """
-
-
-    # """
-    #     compute sample trasnmission and store it in the sample.transmission field. The computation is done over the roi.
-    #     By default this roi is 20x20 pixel centered over the center given by the scattering file in detector0 field
-    #     Args:
-    #         root: NXroot of the scattering file
-    #         trans_file (str): transmited filepath
-    #         direct_beam_file (str): direct beaml filepath
-    #         roi (list): roi extent [X1,Y1, X2,Y2] on which is computed the transmission
-    #
-    #     Returns:
-    #
-    #     """
     entry = root.entry0
     if roi == 4 * [None]:
         x0 = entry['instrument/detector0/beam_center_x'].nxdata

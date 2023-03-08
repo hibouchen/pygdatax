@@ -5,93 +5,184 @@ from pygdatax.gui import FileBrowserWidget, DirectoryBrowserWidget, DataView
 from pygdatax.instruments.sans import make_reduction_package, treat_normalization_package
 from silx.gui.dialog.ImageFileDialog import ImageFileDialog
 from silx.gui.dialog.DatasetDialog import DatasetDialog
+import typing
 
+class SpectraItemDelegate(qt.QItemDelegate):
 
-class SpectraTable(TableWidget):
-    show_data_clicked = qt.pyqtSignal(str)
-
-    def __init__(self, parent=None, extenstion='.nxs'):
-        super(SpectraTable, self).__init__(parent=parent, cut=True, paste=True)
+    def __init__(self, directory=None, parent=None):
+        super().__init__(parent=parent)
         self.directory = None
-        self.extension = extenstion
-        self.setRowCount(3)
-        self.setColumnCount(3)
-        showAction = qt.QAction(self)
-        showAction.setText('show data')
-        showAction.triggered.connect(self.show_data)
-        self.addAction(showAction)
+        if directory:
+            if os.path.isdir(directory) and os.path.exists(directory):
+                self.directory = directory
+
+    def createEditor(self, parent: qt.QWidget, option: 'QStyleOptionViewItem', index: qt.QModelIndex) -> qt.QWidget:
+        editor = qt.QLineEdit(parent)
+        if self.directory and index.column() != 3:
+            completerList = os.listdir(self.directory)
+            completer = qt.QCompleter(completerList)
+            editor.setCompleter(completer)
+        # self.setFixedHeight(30)
+        # self.setContextMenuPolicy(qt.Qt.CustomContextMenu)
+        # self.customContextMenuRequested.connect(self.genersateMenu)
+        return editor
+
+    # def setEditorData(self, editor: qt.QWidget, index: QtCore.QModelIndex) -> None:
+
+
+class SpectraTableModel(qt.QAbstractTableModel):
+
+    def __init__(self, directory = None, vertical_header= None):
+        super().__init__()
+        self._directory = None
+        self.set_directory(directory)
+        self._headers = ['scatt', 'trans', 'trans_empty', 'tr value']
+        self._vertical_header = vertical_header
+        self._data = [["", "", "", -1]]
+        if vertical_header:
+            for i in range(len(vertical_header)-1):
+                self.insertRow(-1)
+
+    def rowCount(self, parent: qt.QModelIndex = ...) -> int:
+        return len(self._data)
+
+    def columnCount(self, parent: qt.QModelIndex = ...) -> int:
+        return len(self._headers)
+
+    def headerData(self, section: int, orientation: qt.Qt.Orientation, role: int = ...)-> typing.Any:
+        if orientation == qt.Qt.Horizontal and role == qt.Qt.DisplayRole:
+            return self._headers[section]
+        if orientation == qt.Qt.Vertical and role == qt.Qt.DisplayRole:
+            if self._vertical_header:
+                return self._vertical_header[section]
+            else:
+                return f"{section + 1}"
+
+    def data(self, index: qt.QModelIndex, role: int = ...) -> typing.Any:
+        if index.isValid():
+            if role == qt.Qt.DisplayRole or role == qt.Qt.EditRole:
+                value = self._data[index.row()][index.column()]
+                return str(value)
+
+    def setData(self, index: qt.QModelIndex, value: typing.Any, role: int = ...) -> bool:
+        if role ==qt. Qt.EditRole:
+            col = index.column()
+            if col == 3:
+                try:
+                    self._data[index.row()][index.column()] = float(value)
+                    self.dataChanged.emit(index, index)
+                    return True
+                except ValueError:
+                    return False
+            else:
+                if os.path.exists(os.path.join(self._directory,value)):
+                    self._data[index.row()][index.column()] = value
+                    self.dataChanged.emit(index, index)
+                    return True
+                else:
+                    return False
+        return False
+
+    def flags(self, index: qt.QModelIndex) -> qt.Qt.ItemFlags:
+        return qt.Qt.ItemIsSelectable | qt.Qt.ItemIsEnabled | qt.Qt.ItemIsEditable
+
+    def insertRow(self, row, parent=qt.QModelIndex()):
+        self.beginInsertRows(qt.QModelIndex(), row, row)
+        self._data.insert(row, ["", "", "", -1])
+        self.endInsertRows()
+        return True
+
+    def removeRow(self, row: int, parent: qt.QModelIndex = qt.QModelIndex()) -> bool:
+        self.beginRemoveRows(qt.QModelIndex(), row, row)
+        del self._data[row]
+        self.endRemoveRows()
+        return True
+
+    def set_directory(self, directory):
+        if directory:
+            if os.path.isdir(directory) and os.path.exists(directory):
+                self._directory = directory
+
+
+class SpectraTabelView(qt.QTableView):
+    show_data_clicked = qt.pyqtSignal(str)
+    def __init__(self, directory=None):
+        super().__init__()
+        self.setContextMenuPolicy(qt.Qt.ActionsContextMenu)
+        self.setModel(SpectraTableModel(directory=directory, vertical_header=None))
+        self.setItemDelegate(SpectraItemDelegate(parent=self, directory=directory))
+        # add actions
         browseAction = qt.QAction(self)
         browseAction.setText('browse file')
         browseAction.triggered.connect(self.browse_data)
+        showAction = qt.QAction(self)
+        showAction.setText('show data')
+        showAction.triggered.connect(self.on_show_data)
         self.addAction(browseAction)
-
-        self.setColumnCount(4)
-        self.setHorizontalHeaderLabels(['scatt', 'trans', 'trans_empty', 'tr value'])
-        # self.setHorizontalHeaderLabels(['scatt', 'trans', 'tr value'])
-        # self.setVerticalHeaderLabels(['empty beam', 'Cd/B4C', 'empty cell'])
+        self.addAction(showAction)
 
     def set_directory(self, path):
         if os.path.exists(path) and os.path.isdir(path):
-            self.directory = path
-
-    def set_extension(self, ext):
-        if '.' == ext[0]:
-            self.extension = ext
-
-    def show_data(self):
-        if self.directory:
-            if self._text_last_cell_clicked:
-                self.show_data_clicked.emit(os.path.join(self.directory, self._text_last_cell_clicked))
+            model = self.model()
+            model.set_directory(path)
+            delegate = self.itemDelegate()
+            delegate.directory = path
+            self.setItemDelegate(delegate)
 
     def browse_data(self):
         index = self.currentIndex()
-        fileList, selectedFilters = qt.QFileDialog.getOpenFileNames(self, caption="open data", directory=self.directory, filter="Nexus File (*.nxs);; All (*.*)", options=qt.QFileDialog.DontUseNativeDialog)
+        file, filter = qt.QFileDialog.getOpenFileName(self, caption="open data", directory=self.model()._directory, filter="Nexus File (*.nxs);; All (*.*)", options=qt.QFileDialog.DontUseNativeDialog)
         # if self.directory:
         #     dialog.setDirectory(self.directory)
-        if fileList:
-            ans = ""
-            for file in fileList:
-                ans += os.path.basename(file.split(".")[0])
-                ans += "+"
-            ans = ans[:-1]
-            self.setItem(index.row(), index.column(), qt.QTableWidgetItem(ans))
+        if file:
+            ans = os.path.basename(file)
+            model = self.model()
+            model.setData(index,ans, role = qt.Qt.EditRole)
+            self.setModel(model)
+
+    def on_show_data(self):
+        model = self.model()
+        index = self.currentIndex()
+        data = model.data(index, role = qt.Qt.DisplayRole)
+        directory = model._directory
+        if data:
+            self.show_data_clicked.emit(os.path.join(directory, data))
 
 
-class NormalizationTable(SpectraTable):
+# class NormalizationTable(SpectraTable):
+#
+#     def __init__(self, parent=None):
+#         super(NormalizationTable, self).__init__(parent=parent)
+#         self.setRowCount(4)
+#         self.setVerticalHeaderLabels(['water', 'Cd/B4C', 'empty cell' , 'empty beam'])
+#
+#     # TODO: finish this function in order to feed the makerductionpackage fucntion
+#     def get_files(self):
+#         for i in range(self.rowCount()):
+#             for j in self.columnCount():
+#                 pass
+#
+#     # TODO: code the set_transmission function of the normalization table
+#     def set_transmission(self, trList):
+#         pass
+#
+#
+# class SubstractionTable(SpectraTable):
+#
+#     def __init__(self, parent=None):
+#         super(SubstractionTable, self).__init__(parent=parent)
+#         self.setRowCount(3)
+#         self.setVerticalHeaderLabels(['empty beam', 'Cd/B4C', 'empty cell'])
+#
+#
+# class SampleTable(SpectraTable):
+#
+#     def __init__(self):
+#         super(SampleTable, self).__init__()
+#         self.setRowCount(1)
+#         # self.setColumnCount()
 
-    def __init__(self, parent=None):
-        super(NormalizationTable, self).__init__(parent=parent)
-        self.setRowCount(4)
-        self.setVerticalHeaderLabels(['water', 'Cd/B4C', 'empty cell' , 'empty beam'])
 
-    # TODO: finish this function in order to feed the makerductionpackage fucntion
-    def get_files(self):
-        for i in range(self.rowCount()):
-            for j in self.columnCount():
-                pass
-
-    # TODO: code the set_transmission function of the normalization table
-    def set_transmission(self, trList):
-        pass
-
-
-
-class SubstractionTable(SpectraTable):
-
-    def __init__(self, parent=None):
-        super(SubstractionTable, self).__init__(parent=parent)
-        self.setRowCount(3)
-        self.setVerticalHeaderLabels(['empty beam', 'Cd/B4C', 'empty cell'])
-
-
-class SampleTable(SpectraTable):
-
-    def __init__(self):
-        super(SampleTable, self).__init__()
-        self.setRowCount(1)
-        # self.setColumnCount()
-
-# TODO: finish this
 class ReductionParametersWidget(qt.QWidget):
     """
     Tab widget allowing to store reduction parameters such as the beam center, the mask file and the binning.
@@ -104,13 +195,16 @@ class ReductionParametersWidget(qt.QWidget):
         self.x0LineEdit.setValidator(qt.QDoubleValidator())
         self.y0LineEdit = qt.QLineEdit(parent=self)
         self.y0LineEdit.setValidator(qt.QDoubleValidator())
-        # self.binsLineEdit = qt.QLineEdit(parent=self)
-        # self.binsLineEdit.setValidator(qt.QIntValidator())
+        self.distanceLineEdit = qt .QLineEdit(parent=self)
+        self.distanceLineEdit.setValidator(qt.QDoubleValidator())
+        self.binsLineEdit = qt.QLineEdit(parent=self)
+        self.binsLineEdit.setValidator(qt.QIntValidator())
         self.maskLineEdit = FileBrowserWidget(label='mask file:', directory="", extensions="All files (*.*)", parent=self)
         layout = qt.QFormLayout()
         layout.addRow('x0 (pixels) : ', self.x0LineEdit)
         layout.addRow('y0 (pixels) :', self.y0LineEdit)
-        # layout.addRow('bins :', self.binsLineEdit)
+        layout.addRow('distance (mm):', self.distanceLineEdit)
+        layout.addRow('bins :', self.binsLineEdit)
         vlayout = qt.QVBoxLayout()
         vlayout.addLayout(layout)
         vlayout.addWidget(self.maskLineEdit)
@@ -226,18 +320,24 @@ class ReductionPackageWidget(qt.QWidget):
         self.close()
 
 
-
-
-
-
 if __name__ == '__main__':
     import sys
 
     app = qt.QApplication([])
     folder = "/home/achennev/python/pygdatax/example_data/PAXY"
-    w = ReductionPackageWidget(nDet=0, directory=folder)
-    # w = ReductionParametersTabWidget(nDet=0)
+    # w = ReductionPackageWidget(nDet=0, directory=folder)
+    # w = ReductionParametersTabWidget(nDet=3)
+    w = SpectraTabelView(directory=folder)
+    # model = SpectraTableModel(directory=folder)
+    # delegate = SpectraItemDelegate(parent=w, directory=folder)
+    # w.setModel(model)
+    # w.setItemDelegate(delegate)
     w.show()
     result = app.exec_()
     app.deleteLater()
     sys.exit(result)
+    # dark_file: str = None, empty_cell_file: str = None, empty_beam_file: str = None,
+    #                            water_file: str = None,
+    #                            mask_files: Union[str, list]= None,
+    #                            x0: Union[float, list] = None,
+    #                            y0
