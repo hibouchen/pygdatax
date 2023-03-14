@@ -14,6 +14,7 @@ import numpy as np
 import fabio
 from scipy.io import loadmat, matlab
 import decorator
+import pygdatax.cansas
 NXREAD_VERSION = '0.0'
 
 def build_nexus_from_mat(filename):
@@ -587,15 +588,16 @@ def get_processed_entry_key(root, function):
                     out_key = entry_key
     return out_key
 
-
 def loadfile(file, mode='r+'):
     name, extension = os.path.splitext(file)
     if extension == '.edf':
         build_nexus_from_edf(file)
         extension = '.nxs'
+    elif extension == '.32':
+        pygdatax.cansas.paxy2nxsas(file)
+        extension = '.nxs'
     root = nx.nxload(name + extension, mode=mode, recursive=False)
     return root
-
 
 def copy_entry(new_root, old_root, new_entry_key, old_entry_key):
     old_entry = old_root[old_entry_key]
