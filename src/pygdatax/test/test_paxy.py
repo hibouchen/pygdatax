@@ -50,8 +50,6 @@ class TestPaxyTreatment(unittest.TestCase):
                     if files is not None:
                         cansas.paxy2nxsas(os.path.join(self.directory, files + '.32'))
 
-
-
     def test_b_transmission(self):
         for key in self.standards:
             if key != 'FD':

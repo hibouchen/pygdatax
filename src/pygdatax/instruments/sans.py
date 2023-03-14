@@ -116,6 +116,7 @@ def set_transmission(root: nx.NXroot, trans_file: str = None, direct_beam_file: 
             t = crop_trans / crop_direct * monitor_direct / monitor_trans
 
             entry['sample/transmission'] = t
+            return t
         else:
             return
     else:
