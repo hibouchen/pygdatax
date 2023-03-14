@@ -4,8 +4,24 @@ import fabio
 import numpy as np
 import struct
 import re
-from pygdatax import nxlib
 
+def convert2nxsas(filepath):
+    """
+    convert file to nxsas file
+    :param filepath:
+    :type filepath: str
+    :return: the converted nxsas filepath
+    :rtype: str
+    """
+    name, extension = os.path.splitext(filepath)
+    convertedFilePath = None
+    if extension == '.edf':
+        convertedFilePath = edf2nxsas(filepath)
+    elif extension == '.32':
+        convertedFilePath = paxy2nxsas(filepath)
+    else:
+        pass
+    return convertedFilePath
 
 def createEmptyNXsas(spectro_name='generic_sans', detector_number=1):
     """
@@ -95,7 +111,7 @@ def createEmptyNXsas(spectro_name='generic_sans', detector_number=1):
                          )
     entry.insert(sample)
     root.entry0 = entry
-    return root
+    return
 
 
 def sansllb2nxsas(nexusfile):
@@ -184,7 +200,7 @@ def edf2nxsas(filename):
         else:
             print('something else')
 
-    return root
+    return new_name
 
 
 # def xy2nxcansas(filename):
@@ -422,7 +438,7 @@ def sansone2nxsas(filename):
             root.unlock()
         else:
             print('something else')
-    return root
+    return new_name
 
 
 def paxy2nxsas(filename):
@@ -556,7 +572,7 @@ def paxy2nxsas(filename):
             root.close()
         else:
             print('something else')
-    return
+    return new_name
 
 
 if __name__ == '__main__':
