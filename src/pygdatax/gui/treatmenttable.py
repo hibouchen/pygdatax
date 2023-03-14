@@ -1,25 +1,26 @@
 from silx.gui import qt
-from silx.gui.widgets.TableWidget import TableWidget, TableView
 import os
 from pygdatax.gui import FileBrowserWidget, DirectoryBrowserWidget, DataView
-from pygdatax.instruments.sans import make_reduction_package, treat_normalization_package
-from silx.gui.dialog.ImageFileDialog import ImageFileDialog
-from silx.gui.dialog.DatasetDialog import DatasetDialog
+from pygdatax.instruments import sans
 import typing
 
 class SpectraItemDelegate(qt.QItemDelegate):
 
-    def __init__(self, directory=None, parent=None):
+    def __init__(self, directory=None, parent=None, extension=None):
         super().__init__(parent=parent)
         self.directory = None
         if directory:
             if os.path.isdir(directory) and os.path.exists(directory):
                 self.directory = directory
+        self.extension = extension
 
     def createEditor(self, parent: qt.QWidget, option: 'QStyleOptionViewItem', index: qt.QModelIndex) -> qt.QWidget:
         editor = qt.QLineEdit(parent)
         if self.directory and index.column() != 3:
-            completerList = os.listdir(self.directory)
+            if not self.extension:
+                completerList = os.listdir(self.directory)
+            else:
+                completerList = [file for file in os.listdir(self.directory) if file.endswith(self.extension)]
             completer = qt.QCompleter(completerList)
             editor.setCompleter(completer)
         # self.setFixedHeight(30)
@@ -32,13 +33,14 @@ class SpectraItemDelegate(qt.QItemDelegate):
 
 class SpectraTableModel(qt.QAbstractTableModel):
 
-    def __init__(self, directory = None, vertical_header= None):
+    def __init__(self, directory = None, vertical_header= None, extension=None):
         super().__init__()
         self._directory = None
+        self._extension = extension
         self.set_directory(directory)
         self._headers = ['scatt', 'trans', 'trans_empty', 'tr value']
         self._vertical_header = vertical_header
-        self._data = [["", "", "", -1]]
+        self._data = [["", "", "", ""]]
         if vertical_header:
             for i in range(len(vertical_header)-1):
                 self.insertRow(-1)
@@ -62,9 +64,12 @@ class SpectraTableModel(qt.QAbstractTableModel):
         if index.isValid():
             if role == qt.Qt.DisplayRole or role == qt.Qt.EditRole:
                 value = self._data[index.row()][index.column()]
-                return str(value)
+                if index.column() ==3 and value is float:
+                    return "%.4f" % value
+                else:
+                    return str(value)
 
-    def setData(self, index: qt.QModelIndex, value: typing.Any, role: int = ...) -> bool:
+    def setData(self, index: qt.QModelIndex, value: typing.Any, role= qt.Qt.EditRole) -> bool:
         if role ==qt. Qt.EditRole:
             col = index.column()
             if col == 3:
@@ -75,10 +80,19 @@ class SpectraTableModel(qt.QAbstractTableModel):
                 except ValueError:
                     return False
             else:
-                if os.path.exists(os.path.join(self._directory,value)):
-                    self._data[index.row()][index.column()] = value
-                    self.dataChanged.emit(index, index)
-                    return True
+                path = os.path.join(self._directory,value)
+                if os.path.exists(path):
+                    if self._extension:
+                        if path.endswith(self._extension):
+                            self._data[index.row()][index.column()] = value
+                            self.dataChanged.emit(index, index)
+                            return True
+                        else:
+                            return False
+                    else:
+                        self._data[index.row()][index.column()] = value
+                        self.dataChanged.emit(index, index)
+                        return True
                 else:
                     return False
         return False
@@ -88,7 +102,7 @@ class SpectraTableModel(qt.QAbstractTableModel):
 
     def insertRow(self, row, parent=qt.QModelIndex()):
         self.beginInsertRows(qt.QModelIndex(), row, row)
-        self._data.insert(row, ["", "", "", -1])
+        self._data.insert(row, ["", "", "", ""])
         self.endInsertRows()
         return True
 
@@ -103,14 +117,17 @@ class SpectraTableModel(qt.QAbstractTableModel):
             if os.path.isdir(directory) and os.path.exists(directory):
                 self._directory = directory
 
+    def get_directory(self):
+        return self._directory
 
-class SpectraTabelView(qt.QTableView):
+
+class SpectraTableView(qt.QTableView):
     show_data_clicked = qt.pyqtSignal(str)
-    def __init__(self, directory=None):
+    def __init__(self, directory=None, extension=None):
         super().__init__()
         self.setContextMenuPolicy(qt.Qt.ActionsContextMenu)
-        self.setModel(SpectraTableModel(directory=directory, vertical_header=None))
-        self.setItemDelegate(SpectraItemDelegate(parent=self, directory=directory))
+        self.setModel(SpectraTableModel(directory=directory, vertical_header=None, extension=extension))
+        self.setItemDelegate(SpectraItemDelegate(parent=self, directory=directory, extension=extension))
         # add actions
         browseAction = qt.QAction(self)
         browseAction.setText('browse file')
@@ -148,39 +165,32 @@ class SpectraTabelView(qt.QTableView):
         if data:
             self.show_data_clicked.emit(os.path.join(directory, data))
 
+class ReductionTableView(SpectraTableView):
 
-# class NormalizationTable(SpectraTable):
-#
-#     def __init__(self, parent=None):
-#         super(NormalizationTable, self).__init__(parent=parent)
-#         self.setRowCount(4)
-#         self.setVerticalHeaderLabels(['water', 'Cd/B4C', 'empty cell' , 'empty beam'])
-#
-#     # TODO: finish this function in order to feed the makerductionpackage fucntion
-#     def get_files(self):
-#         for i in range(self.rowCount()):
-#             for j in self.columnCount():
-#                 pass
-#
-#     # TODO: code the set_transmission function of the normalization table
-#     def set_transmission(self, trList):
-#         pass
-#
-#
-# class SubstractionTable(SpectraTable):
-#
-#     def __init__(self, parent=None):
-#         super(SubstractionTable, self).__init__(parent=parent)
-#         self.setRowCount(3)
-#         self.setVerticalHeaderLabels(['empty beam', 'Cd/B4C', 'empty cell'])
-#
-#
-# class SampleTable(SpectraTable):
-#
-#     def __init__(self):
-#         super(SampleTable, self).__init__()
-#         self.setRowCount(1)
-#         # self.setColumnCount()
+    def __init__(self, directory=None, extension=None):
+        super().__init__(directory=directory, extension=extension)
+        model = SpectraTableModel(directory=directory, vertical_header=['dark', 'empty_cell', 'empty_beam' , 'water'])
+        self.setModel(model)
+
+    def get_files(self):
+        """
+
+        :return: files
+        """
+        model = self.model()
+        directory = model.get_directory()
+        ans = {}
+        keyList =['dark_file', 'empty_cell_file', 'empty_beam_file', 'water_file']
+        for i, key in enumerate(keyList):
+            ans[key] = []
+            for j in range(3):
+                index = model.index(i,j)
+                text = model.data(index,role=0)
+                if text:
+                    ans[key].append(os.path.join(directory,text))
+                else:
+                    ans[key].append("")
+        return ans
 
 
 class ReductionParametersWidget(qt.QWidget):
@@ -266,38 +276,57 @@ class ReductionParametersTabWidget(qt.QTabWidget):
 
 class ReductionPackageWidget(qt.QWidget):
 
-    def __init__(self, parent=None, nDet=1, directory=None):
+    def __init__(self, parent=None, nDet=3, directory=None, extension=None):
         super(ReductionPackageWidget, self).__init__(parent=parent)
         self.parameterTabWidget = ReductionParametersTabWidget(nDet=nDet)
-        self.table = NormalizationTable(parent=self)
+        self.table = ReductionTableView(directory=None, extension=extension)
         self.directoryBrowser = DirectoryBrowserWidget(label='data directory:', parent=self)
         # self.directoryButton = qt.QPushButton(parent=self)
         # self.directoryButton.setIcon(getQIcon('directory.ico'))
-        self.packageFileLineEdit = qt.QLineEdit(parent=self)
-        self.saveButton = qt.QPushButton('Save', parent=self)
-        self.quitButton = qt.QPushButton('Quit', parent=self)
+        #roi size for transmission computation
+        self.roiWidthLineEdit = qt.QLineEdit("10")
+        self.roiWidthLineEdit.setValidator(qt.QDoubleValidator())
+        self.roiHeightLineEdit = qt.QLineEdit("10")
+        self.roiHeightLineEdit.setValidator(qt.QDoubleValidator())
+        # compute transmission button
+        self.makePackageButton = qt.QPushButton("make reduction package")
+        # self.packageFileLineEdit = qt.QLineEdit(parent=self)
+        # self.saveButton = qt.QPushButton('Save', parent=self)
+        # self.quitButton = qt.QPushButton('Quit', parent=self)
         # layout
         layout = qt.QVBoxLayout()
         layout.addWidget(self.directoryBrowser)
         layout.addWidget(self.parameterTabWidget)
-        layout.addWidget(self.table)
-        # filename of the package to be saved
-        hlayout0 = qt.QHBoxLayout()
-        hlayout0.addWidget(qt.QLabel('Package file:'))
-        hlayout0.addWidget(self.packageFileLineEdit)
-        layout.addLayout(hlayout0)
-        # buttons
+        #roi
         hlayout = qt.QHBoxLayout()
-        hlayout.addWidget(self.saveButton)
-        hlayout.addWidget(self.quitButton)
+        hlayout.addStretch(1)
+        hlayout.addWidget(qt.QLabel("roi width (pixels):"))
+        hlayout.addWidget(self.roiWidthLineEdit)
+        hlayout.addWidget(qt.QLabel("roi height (pixels):"))
+        hlayout.addWidget(self.roiHeightLineEdit)
+        hlayout.addStretch(1)
         layout.addLayout(hlayout)
+        layout.addWidget(self.makePackageButton)
+        layout.addWidget(self.table)
+        layout.addWidget(self.makePackageButton)
+        # filename of the package to be saved
+        # hlayout0 = qt.QHBoxLayout()
+        # hlayout0.addWidget(qt.QLabel('Package file:'))
+        # hlayout0.addWidget(self.packageFileLineEdit)
+        # layout.addLayout(hlayout0)
+        # buttons
+        # hlayout = qt.QHBoxLayout()
+        # hlayout.addWidget(self.saveButton)
+        # hlayout.addWidget(self.quitButton)
+        # layout.addLayout(hlayout)
         self.setLayout(layout)
 
         # connect signals
-        self.quitButton.clicked.connect(self.on_quit)
-        self.saveButton.clicked.connect(self.on_save)
+        # self.quitButton.clicked.connect(self.on_quit)
+        # self.saveButton.clicked.connect(self.on_save)
         self.directoryBrowser.directoryChanged.connect(self.on_directoryChanged)
         self.table.show_data_clicked.connect(self.on_showData)
+        self.makePackageButton.clicked.connect(self.on_makePackage)
         # init directory
         if directory and os.path.isdir(directory):
             self.directoryBrowser.set_directory(directory)
@@ -309,13 +338,29 @@ class ReductionPackageWidget(qt.QWidget):
         # we don't use it for the moment because the default viewer could be use to plot raw data
         pass
 
-    def on_save(self):
-        directory = self.directoryBrowser.get_directory()
-        fname = self.packageFileLineEdit.text()
-        param_dict = self.parameterTabWidget.get_parameters()
-        print(param_dict)
-        # TODO finish this
-
+    def on_makePackage(self):
+        files = self.table.get_files()
+        params = self.parameterTabWidget.get_parameters()
+        x0 = params["x0"][0]
+        y0 = params["y0"][0]
+        tList = len(files)*[None]
+        try:
+            roi_width = float(self.roiWidthLineEdit.text())
+            roi_heigth = float(self.roiHeightLineEdit.text())
+            roi = [int(x0-roi_width/2), int(y0-roi_heigth/2), int(x0+roi_width/2), int(y0+roi_heigth/2)]
+        except TypeError:
+            roi = [None, None, None, None]
+        for i, key in enumerate(files):
+            scat_file = files[key][0]
+            trans_file = files[key][1]
+            emptry_trans = files[key][2]
+            if scat_file and trans_file and emptry_trans:
+                tList[i] = sans.set_transmission(scat_file, trans_file=trans_file, direct_beam_file=emptry_trans, roi=roi)
+        for i, trans in enumerate(tList):
+            model = self.table.model()
+            index = model.index(i, 3)
+            if trans:
+                model.setData(index, trans)
     def on_quit(self):
         self.close()
 
@@ -323,15 +368,31 @@ class ReductionPackageWidget(qt.QWidget):
 if __name__ == '__main__':
     import sys
 
+    standards = dict()
+    standards['FD'] = ['XY3200', 'XY3208', 'XY3216', 'XY3226']
+    standards['B4C'] = [['XY3206', 'XY3200'], ['XY3214', 'XY3208'], ['XY3223', 'XY3216'], ['XY3233', 'XY3226']]
+    standards['EC'] = [['XY3207', 'XY3203'], ['XY3215', 'XY3211'], ['XY3224', 'XY3219'], ['XY3234', 'XY3229']]
+    standards['H2O'] = [[None, None], [None, None], ['XY3225', 'XY3220'], ['XY3235', 'XY3230']]
+    sample = dict()
+    sample['NE_PS30k_HG'] = [['XY3204', 'XY3201'],
+                                  ['XY3212', 'XY3209'],
+                                  ['XY3221', 'XY3217'],
+                                  ['XY3231', 'XY3227']]
+    mask_file = ['mask_TPQ.edf', 'mask_PQ.edf', 'mask_MQ.edf', 'mask_GQ.edf']
+    norm_file = ['norm_TPQ.nxs', 'norm_PQ.nxs', 'norm_MQ.nxs', 'norm_GQ.nxs']
+    sub_file = ['sous_TPQ.nxs', 'sous_PQ.nxs', 'sous_MQ.nxs', 'sous_GQ.nxs']
     app = qt.QApplication([])
     folder = "/home/achennev/python/pygdatax/example_data/PAXY"
-    # w = ReductionPackageWidget(nDet=0, directory=folder)
-    # w = ReductionParametersTabWidget(nDet=3)
-    w = SpectraTabelView(directory=folder)
-    # model = SpectraTableModel(directory=folder)
-    # delegate = SpectraItemDelegate(parent=w, directory=folder)
-    # w.setModel(model)
-    # w.setItemDelegate(delegate)
+    w = ReductionPackageWidget(nDet=3, directory=folder,extension='.32')
+    # init table
+    model = w.table.model()
+    index = model.index(0,0)
+    model.setData(index, sample['NE_PS30k_HG'][0][0]+'.32')
+    index = model.index(0, 1)
+    model.setData(index, sample['NE_PS30k_HG'][0][1] + '.32')
+    index = model.index(0, 2)
+    model.setData(index, standards['FD'][0] + '.32')
+
     w.show()
     result = app.exec_()
     app.deleteLater()
