@@ -4,6 +4,7 @@ import fabio
 import numpy as np
 import struct
 import re
+import os
 
 def convert2nxsas(filepath):
     """
@@ -111,7 +112,7 @@ def createEmptyNXsas(spectro_name='generic_sans', detector_number=1):
                          )
     entry.insert(sample)
     root.entry0 = entry
-    return
+    return root
 
 
 def sansllb2nxsas(nexusfile):
