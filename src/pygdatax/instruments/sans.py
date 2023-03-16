@@ -130,7 +130,8 @@ def make_reduction_package(output_file: str,
                            water_file: str = None,
                            mask_files: Union[str, list]= None,
                            x0: Union[float, list] = None,
-                           y0: Union[float, list] = None
+                           y0: Union[float, list] = None,
+                           distance: Union[float, list] = None
                            ):
     """
 
@@ -156,10 +157,11 @@ def make_reduction_package(output_file: str,
         y0 = [y0]
     if type(mask_files) != list:
         mask_files = [mask_files]
-
+    if type(distance) != list:
+        distance = [distance]
     root = nx.NXroot()
     root.save(output_file, mode='w')
-    nDet = 0
+    nDet = 1
     if dark_file is not None:
         dark_root = nx.nxload(dark_file, mode='r')
         nDet = nxlib.get_detector_number(dark_root)
@@ -211,6 +213,8 @@ def make_reduction_package(output_file: str,
             detector.insert(nx.NXfield(def_params['y0'][i]), name='beam_center_y')
         else:
             detector.insert(nx.NXfield(y0[i]), name='beam_center_y')
+        if distance[i] is None:
+            detector.insert(nx.NXfield(distance[i], attrs={"units": "mm"}), name='distance')
     root.close()
 
 
@@ -705,4 +709,10 @@ def concat(concat_file, *args):
         nxdata_conc = nxlib.concatnxdata(nxdataList)
         new_root['entry0/' + key] = nxdata_conc
         new_root.close()
+    return
+
+@nxlib.treatment_function(new_entry=False)
+def set_distance(root: nx.NXroot, distance: float = None, detector_number: int = 0) -> None:
+    if distance:
+        root.entry0.instrument['detector'+str(detector_number)].distance = distance
     return
