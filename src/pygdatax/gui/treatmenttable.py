@@ -2,6 +2,8 @@ from silx.gui import qt
 import os
 from pygdatax.gui import FileBrowserWidget, DirectoryBrowserWidget, DataView
 from pygdatax.instruments import sans
+from pygdatax import cansas
+from pygdatax.gui import DataView
 import typing
 
 class SpectraItemDelegate(qt.QItemDelegate):
@@ -189,7 +191,7 @@ class ReductionTableView(SpectraTableView):
                 if text:
                     ans[key].append(os.path.join(directory,text))
                 else:
-                    ans[key].append("")
+                    ans[key].append(None)
         return ans
 
 
@@ -238,11 +240,18 @@ class ReductionParametersWidget(qt.QWidget):
         else:
             d['y0'] = None
 
-        # bins = self.binsLineEdit.text()
-        # if bins != '':
-        #     d['bins'] = float(x0)
-        # else:
-        #     d['bins'] = None
+        bins = self.binsLineEdit.text()
+        if bins:
+            d['bins'] = int(bins)
+        else:
+            d['bins'] = None
+
+        distance = self.distanceLineEdit.text()
+        if distance:
+            d['distance'] = float(distance)
+        else:
+            d['distance'] = None
+
         mask_file = self.maskLineEdit.get_file()
         if os.path.exists(mask_file):
             d['mask_file'] = mask_file
@@ -264,19 +273,21 @@ class ReductionParametersTabWidget(qt.QTabWidget):
         d_all['x0'] = []
         d_all['y0'] = []
         d_all['mask_files'] = []
+        d_all['distances'] = []
         for i in range(nDet):
             widget = self.widget(i)
             d = widget.get_parameters()
             d_all['x0'].append(d['x0'])
             d_all['y0'].append(d['y0'])
             d_all['mask_files'].append(d['mask_file'])
+            d_all['distances'].append(d['distance'])
         print(d_all)
         return d_all
 
 
 class ReductionPackageWidget(qt.QWidget):
 
-    def __init__(self, parent=None, nDet=3, directory=None, extension=None):
+    def __init__(self, parent=None, nDet=1, directory=None, extension=None):
         super(ReductionPackageWidget, self).__init__(parent=parent)
         self.parameterTabWidget = ReductionParametersTabWidget(nDet=nDet)
         self.table = ReductionTableView(directory=None, extension=extension)
@@ -335,32 +346,55 @@ class ReductionPackageWidget(qt.QWidget):
         self.table.set_directory(path)
 
     def on_showData(self, filepath):
-        # we don't use it for the moment because the default viewer could be use to plot raw data
+        w = DataView()
+
+        w.addImage()
         pass
 
     def on_makePackage(self):
         files = self.table.get_files()
         params = self.parameterTabWidget.get_parameters()
-        x0 = params["x0"][0]
-        y0 = params["y0"][0]
+        x0 = params["x0"]
+        y0 = params["y0"]
         tList = len(files)*[None]
         try:
             roi_width = float(self.roiWidthLineEdit.text())
             roi_heigth = float(self.roiHeightLineEdit.text())
-            roi = [int(x0-roi_width/2), int(y0-roi_heigth/2), int(x0+roi_width/2), int(y0+roi_heigth/2)]
+            roi = [int(x0[0]-roi_width/2), int(y0[0]-roi_heigth/2), int(x0[0]+roi_width/2), int(y0[0]+roi_heigth/2)]
         except TypeError:
             roi = [None, None, None, None]
         for i, key in enumerate(files):
-            scat_file = files[key][0]
-            trans_file = files[key][1]
-            emptry_trans = files[key][2]
-            if scat_file and trans_file and emptry_trans:
-                tList[i] = sans.set_transmission(scat_file, trans_file=trans_file, direct_beam_file=emptry_trans, roi=roi)
+            # scattering file
+            if files[key][0]:
+                files[key][0] = cansas.convert2nxsas(files[key][0])
+            # transmission file
+            if files[key][1]:
+                files[key][1] = cansas.convert2nxsas(files[key][1])
+            # direct_beam
+            if files[key][2]:
+                files[key][2] = cansas.convert2nxsas(files[key][2])
+
+            if files[key][0]:
+                for j in range(len(x0)):
+                    sans.set_beam_center(files[key][0], x0=x0[j], y0=y0[j], detector_number=j)
+                tList[i] = sans.set_transmission(files[key][0], trans_file=files[key][1],
+                                                 direct_beam_file=files[key][2], roi=roi)
+        packagepath, _ = qt.QFileDialog.getSaveFileName(self, "Save reduction package", "", "All (*.*) ; Nexus (*.nxs)", options=qt.QFileDialog.DontUseNativeDialog)
+        if packagepath:
+        # packagepath = os.path.join(self.table.model().get_directory(),'lot0.nxs')
+            for key in files:
+                files[key] = files[key][0]
+
+            sans.make_reduction_package(packagepath, x0=x0, y0=y0, mask_files=params['mask_files'],
+                                        distance=params['distances'],
+                                        **files)
+
         for i, trans in enumerate(tList):
             model = self.table.model()
             index = model.index(i, 3)
             if trans:
                 model.setData(index, trans)
+
     def on_quit(self):
         self.close()
 
@@ -383,14 +417,20 @@ if __name__ == '__main__':
     sub_file = ['sous_TPQ.nxs', 'sous_PQ.nxs', 'sous_MQ.nxs', 'sous_GQ.nxs']
     app = qt.QApplication([])
     folder = "/home/achennev/python/pygdatax/example_data/PAXY"
-    w = ReductionPackageWidget(nDet=3, directory=folder,extension='.32')
+    w = ReductionPackageWidget(nDet=1, directory=folder,extension='.32')
     # init table
     model = w.table.model()
     index = model.index(0,0)
-    model.setData(index, sample['NE_PS30k_HG'][0][0]+'.32')
+    model.setData(index, standards['B4C'][0][0]+'.32')
     index = model.index(0, 1)
-    model.setData(index, sample['NE_PS30k_HG'][0][1] + '.32')
+    model.setData(index, standards['B4C'][0][1] + '.32')
     index = model.index(0, 2)
+    model.setData(index, standards['FD'][0] + '.32')
+    index = model.index(1,0)
+    model.setData(index, standards['EC'][0][0]+'.32')
+    index = model.index(1, 1)
+    model.setData(index, standards['EC'][0][1] + '.32')
+    index = model.index(1, 2)
     model.setData(index, standards['FD'][0] + '.32')
 
     w.show()
