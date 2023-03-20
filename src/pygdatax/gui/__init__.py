@@ -1376,17 +1376,174 @@ class DataView(PlotWindow):
                     roiCenter.setName(label)
                     self.roiManager.addRoi(roiCenter)
 
+    def displayNxs(self, files):
+        self.clear()
+        c = ['blue', 'red', 'green', 'black', 'yellow', 'grey', 'magenta', 'cyan',
+             'darkGreen', 'darkBrown', 'darkCyan', 'darkYellow', 'darkMagenta']
 
-            # if image.getZValue() >= valueZ:  # This image is over the previous one
-            #     ox, oy = image.getOrigin()
-            #     sx, sy = image.getScale()
-            #     row, col = (y - oy) / sy, (x - ox) / sx
-            #     if row >= 0 and col >= 0:
-            #         # Test positive before cast otherwise issue with int(-0.5) = 0
-            #         row, col = int(row), int(col)
-            #         if row < data.shape[0] and col < data.shape[1]:
-            #             value = data[row, col]
-            #             valueZ = image.getZValue()
+        for i, file in enumerate(files):
+            h5file = sio.open(file)
+            if is_NXroot_with_default_NXdata(h5file):
+                nxd = get_default(h5file)
+                legend = os.path.basename(file).split('.')[0] + '/'
+                # legend += h5file['entry0/sample/sample_name'].asstr()[()]
+                try:
+                    legend += h5file['entry0/sample/sample_name'][()].decode()
+                except AttributeError:
+                    legend += h5file['entry0/sample/sample_name'][()]
+                except KeyError:
+                    pass
+                if nxd.is_curve:
+                    xlabel = nxd.axes_names[0]
+                    ylabel = nxd.signal_name
+                    if 'units' in nxd.axes[0].attrs:
+                        xlabel += ' [' + nxd.axes[0].attrs['units'] + ']'
+                    if 'units' in nxd.signal.attrs:
+                        ylabel += ' [' + nxd.signal.attrs['units'] + ']'
+                    try:
+                        col = colors.COLORDICT[c[i]]
+                    except IndexError:
+                        col = c[randint(len(c))]
+                    self.addCurve(nxd.axes[0], nxd.signal,
+                                             yerror=nxd.errors,
+                                             legend=legend,
+                                             replace=False,
+                                             color=col,
+                                             xlabel=xlabel,
+                                             ylabel=ylabel,
+                                             resetzoom=True)
+                    self.setGraphXLabel(xlabel)
+                    self.setGraphYLabel(ylabel)
+                    self.setKeepDataAspectRatio(False)
+                elif nxd.is_image:
+                    if nxd.axes_names == [None, None]:
+                        origin = (0., 0.)
+                        scale = (1., 1.)
+                        xlabel = 'x [pixel]'
+                        ylabel = 'y [pixel]'
+                        self.setKeepDataAspectRatio(True)
+                        self.setXAxisLogarithmic(False)
+                        self.setYAxisLogarithmic(False)
+                    else:
+                        aspect_button = self.getKeepDataAspectRatioButton()
+                        self.setKeepDataAspectRatio(False)
+                        origin = (nxd.axes[1][0], nxd.axes[0][1])
+                        scale_x = np.abs(nxd.axes[1][0] - nxd.axes[1][-1]) / len(nxd.axes[1])
+                        scale_y = np.abs(nxd.axes[0][0] - nxd.axes[0][-1]) / len(nxd.axes[0])
+                        scale = (scale_x, scale_y)
+                        xlabel = nxd.axes_names[1]
+                        ylabel = nxd.axes_names[0]
+                        if 'units' in nxd.axes[1].attrs:
+                            xlabel += ' [' + nxd.axes[1].attrs['units'] + ']'
+                        if 'units' in nxd.axes[0].attrs:
+                            ylabel += ' [' + nxd.axes[0].attrs['units'] + ']'
+
+                    self.addImage(nxd.signal, replace=True,
+                                               legend=legend, xlabel='x',
+                                               ylabel='y',
+                                               origin=origin,
+                                               scale=scale)
+                    self.setGraphXLabel(xlabel)
+                    self.setGraphYLabel(ylabel)
+                else:
+                    return
+
+    def displayNxTree(self, nodes):
+        self.clear()
+        c = ['blue', 'red', 'green', 'black', 'yellow', 'grey', 'magenta', 'cyan',
+             'darkGreen', 'darkBrown', 'darkCyan', 'darkYellow', 'darkMagenta']
+
+        for i, s in enumerate(nodes):
+            if is_group(s.h5py_object) or is_file(s.h5py_object):
+                nxd = get_default(s.h5py_object)
+                if nxd is None:
+                    return
+                elif not nxd.is_valid:
+                    return
+                legend = os.path.split(s.h5py_object.file.filename)[1] + s.h5py_object.name
+                if nxd.is_curve:
+                    xlabel = nxd.axes_names[0]
+                    ylabel = nxd.signal_name
+                    if 'units' in nxd.axes[0].attrs:
+                        xlabel += ' [' + nxd.axes[0].attrs['units'] + ']'
+                    if 'units' in nxd.signal.attrs:
+                        ylabel += ' [' + nxd.signal.attrs['units'] + ']'
+                    self.addCurve(nxd.axes[0], nxd.signal,
+                                               yerror=nxd.errors,
+                                               legend=legend,
+                                               replace=False,
+                                               color=colors.COLORDICT[c[i]],
+                                               xlabel=xlabel,
+                                               ylabel=ylabel,
+                                               resetzoom=True)
+                    self.setGraphXLabel(xlabel)
+                    self.setGraphYLabel(ylabel)
+                    self.setKeepDataAspectRatio(False)
+                elif nxd.is_image:
+                    if nxd.axes_names == [None, None]:
+                        origin = (0., 0.)
+                        scale = (1., 1.)
+                        xlabel = 'x [pixel]'
+                        ylabel = 'y [pixel]'
+                        self.setKeepDataAspectRatio(True)
+                        self.setXAxisLogarithmic(False)
+                        self.setYAxisLogarithmic(False)
+                    else:
+                        aspect_button = self.getKeepDataAspectRatioButton()
+                        self.setKeepDataAspectRatio(False)
+                        origin = (nxd.axes[1][0], nxd.axes[0][1])
+                        scale_x = np.abs(nxd.axes[1][0] - nxd.axes[1][-1]) / len(nxd.axes[1])
+                        scale_y = np.abs(nxd.axes[0][0] - nxd.axes[0][-1]) / len(nxd.axes[0])
+                        scale = (scale_x, scale_y)
+                        xlabel = nxd.axes_names[1]
+                        ylabel = nxd.axes_names[0]
+                        if 'units' in nxd.axes[1].attrs:
+                            xlabel += ' [' + nxd.axes[1].attrs['units'] + ']'
+                        if 'units' in nxd.axes[0].attrs:
+                            ylabel += ' [' + nxd.axes[0].attrs['units'] + ']'
+
+                    self.addImage(nxd.signal, replace=True,
+                                               legend=legend, xlabel='x',
+                                               ylabel='y',
+                                               origin=origin,
+                                               scale=scale)
+                    self.setGraphXLabel(xlabel)
+                    self.setGraphYLabel(ylabel)
+                else:
+                    return
+            elif is_dataset(s.h5py_object):
+                legend = os.path.split(s.h5py_object.file.filename)[1] + s.h5py_object.name
+                if len(s.h5py_object.shape) == 2:
+                    origin = (0., 0.)
+                    scale = (1., 1.)
+                    xlabel = 'x [pixel]'
+                    ylabel = 'y [pixel]'
+                    self.setKeepDataAspectRatio(True)
+                    self.addImage(s.h5py_object, replace=True,
+                                             legend=legend, xlabel='x',
+                                             ylabel='y',
+                                             origin=origin,
+                                             scale=scale)
+                    self.setGraphXLabel(xlabel)
+                    self.setGraphYLabel(ylabel)
+                elif len(s.h5py_object.shape) == 1:
+                    xlabel = 'index'
+                    ylabel = s.h5py_object.name
+                    if 'units' in s.h5py_object.attrs:
+                        ylabel += ' [' + str(s.h5py_object.attrs['units']) + ']'
+                    x = np.arange(len(s.h5py_object)) + 1
+                    self.addCurve(x, s.h5py_object,
+                                             legend=legend,
+                                             replace=False,
+                                             color=colors.COLORDICT[c[i]],
+                                             xlabel=xlabel,
+                                             ylabel=ylabel,
+                                             resetzoom=True)
+                    self.setGraphXLabel(xlabel)
+                    self.setGraphYLabel(ylabel)
+                    self.setKeepDataAspectRatio(False)
+                else:
+                    return
 # TODO : finish it
 class DataView3Dectectors(PlotWindow):
 
