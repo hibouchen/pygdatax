@@ -5,24 +5,44 @@ import numpy as np
 import struct
 import re
 import os
+from tempfile import TemporaryFile
 
-def convert2nxsas(filepath):
+def convert2nxsas(filepath, temporary=False):
     """
     convert file to nxsas file
     :param filepath:
     :type filepath: str
+    :param temporary: option to convert as a temporary file "tmp.nxs" in the same directory
+    :type temporary: bool
     :return: the converted nxsas filepath
     :rtype: str
     """
     name, extension = os.path.splitext(filepath)
-    convertedFilePath = None
+    root = None
     if extension == '.edf':
-        convertedFilePath = edf2nxsas(filepath)
+        root = edf2nxsas(filepath)
     elif extension == '.32':
-        convertedFilePath = paxy2nxsas(filepath)
+        root = paxy2nxsas(filepath)
     else:
         pass
-    return convertedFilePath
+    if temporary:
+        new_name = os.path.join(os.path.dirname(filepath), "tmp.nxs")
+    else:
+        new_name = filepath.split(".")[0]
+        new_name += ".nxs"
+    try:
+        root.save(new_name, mode='w')
+        root.close()
+    except NeXusError:
+        if os.path.exists(new_name):
+            os.remove(new_name)
+            root.save(new_name, mode='w')
+            root.unlock()
+        else:
+            raise Exception("Could not convert %s to nexus file" % filepath)
+    # return new_name
+    return new_name
+
 
 def createEmptyNXsas(spectro_name='generic_sans', detector_number=1):
     """
@@ -201,166 +221,7 @@ def edf2nxsas(filename):
         else:
             print('something else')
 
-    return new_name
-
-
-# def xy2nxcansas(filename):
-#     with open(filename, 'rb') as fid:
-#         #        The first 256 characters contains information on the sample
-#         hd = fid.read(256)
-#         #       read binary data (32 bit int : 'I')
-#         binarySize = struct.calcsize(128 * 128 * 'I')
-#         fid.seek(256)
-#         binData = fid.read(binarySize)
-#         #        read last rows
-#         tl = fid.read()
-#     hd = hd.decode(encoding='latin-1')
-#     numData = struct.unpack(128 * 128 * 'I', binData)
-#     m = np.asarray(numData, dtype=np.int32)
-#     m.shape = (128, 128)
-#     #    m=np.flip(m,1)
-#     tl = tl.decode(encoding='latin-1')
-#     tl = tl.splitlines()
-#     tl.pop(0)
-#     #    convert tail as dictionnary veq
-#     comp = re.compile(r"\s* = \s*")
-#     veq = {}
-#     for line in tl:
-#         [key, value] = comp.split(line)
-#         try:
-#             fValue = float(value)
-#         except ValueError:
-#             fValue = value
-#         veq[key] = fValue
-#
-#     et = {}
-#     et['type'] = 'XY'
-#     et['x'] = 'PIXEL'
-#     et['y'] = 'PIXEL'
-#     et['z'] = 'N'
-#     #    store header data in et dictionnary
-#     et['spectro'] = 'PA' + hd[:2]
-#     et['numero'] = int(hd[2:6])
-#     et['commentaire'] = hd[6:12] + '-' + hd[12:24]
-#     et['date'] = hd[38:48] + '-' + hd[48:56]
-#     et['temps'] = float(hd[24:30])
-#     et['moniteur'] = int(hd[30:38])
-#     et['diviseur'] = 1
-#     et['imax'] = int(hd[56:61])
-#     et['vitesse_selecteur'] = float(hd[61:66])
-#     et['distance'] = float(hd[68:73])
-#     #    from tail
-#     et['ep'] = veq['Thickness Sample']
-#     et['tr'] = veq['Transmission']
-#     et['wavelength'] = veq['Lambda (lecture)']
-#     et['dlsurl'] = veq['Delta-Lambda/Lambda'] / 235.48
-#     et['d3'] = veq['Diaphragmes 0m']
-#     et['d2'] = veq['Diaphragmes 2m']
-#     et['d1'] = veq['Diaphragmes 5m']
-#     et['dc'] = veq['D Coll(m)']
-#     et['eff'] = veq['Efficacite Detecteur']
-#     et['t0'] = veq['Temps Mort micro-seconde']
-#     et['x0'] = veq['X0']
-#     et['y0'] = veq['Y0']
-#     et['dr'] = veq['Resolution']
-#     et['MueDetecteur'] = et['eff'] * et['wavelength']
-#     et['r0'] = veq['Diametre_beam']
-#     et['rm'] = np.inf
-#     et['veq'] = veq
-#     #    For resolution calculation
-#     et['r2'] = et['d3'] / 2
-#     if et['dc'] < 3000:
-#         et['r1'] = et['d2'] / 2
-#     else:
-#         et['r1'] = et['d1'] / 2
-#     #        additional field on pinguoin data
-#     if 'TrSum' in veq:
-#         et['TrSum'] = veq['TrSum']
-#     #    Legend type
-#     leg = {'x': 'x (pixel)', 'y': 'y (pixel)', 'z': 'n'}
-#
-#     d = {'m': m, 'et': et, 'leg': leg}
-#     root = createEmptyNXcansas(spectro_name='Xeuss')
-#     # run
-#     # title = 2020 - 12 - 30 - AC_flux_0_67489.edf;
-#     title = header['title']
-#     num = title.split('_')[-1]
-#     root.entry0.run = int(num.split('.')[0])
-#     # collimator
-#     root.entry0.instrument.collimator.length.nxdata = veq['D Coll(m)']
-#     root.entry0.instrument.collimator.distance.nxdata = 0  # approximative and depends on configuration
-#     # aperture
-#     d3 = veq['Diaphragmes 0m']
-#     d2 = veq['Diaphragmes 2m']
-#     d1 = veq['Diaphragmes 5m']
-#     root.entry0.instrument.shape = 'circular'
-#     root.entry0.instrument.aperture.x_gap.nxdata = d3
-#     root.entry0.instrument.aperture.y_gap.nxdata = d3
-#     # detector
-#     det = root.entry0.instrument.detector0
-#     det.distance.nxdata = float(hd[68:73])
-#     # det.x_position.nxdata = float(header['detx'])
-#     # det.y_position.nxdata = float(header['detz'])
-#     det.x_pixel_size.nxdata = veq['Resolution']
-#     det.y_pixel_size.nxdata = veq['Resolution']
-#     det.beam_center_x.nxdata = veq['X0']
-#     det.beam_center_y.nxdata = veq['Y0']
-#     det.data = nx.NXfield(m)
-#     det.pixel_mask = np.zeros_like(m)
-#     # instrument/monitor
-#     moni = root.entry0.instrument.monitor
-#     moni.mode = 'timer'
-#     moni.count_time.nxdata = float(hd[24:30])
-#     moni.integral.nxdata = int(hd[30:38])
-#     # instrument/source
-#     source = root.entry0.instrument.source
-#     source.shape = 'circular'
-#     source.probe = 'neutron'
-#     source.type = 'Reactor Neutron Source'
-#     source.description = 'Orphée'
-#     source.incident_wavelength = veq['Lambda (lecture)']
-#     source.incident_wavelength_spread = veq['Delta-Lambda/Lambda'] / 235.48
-#     # select the good collimating diaphragm according to collimation distance
-#     if veq['D Coll(m)'] < 3000:
-#         source.beam_size_x.nxdata = d2
-#         source.beam_size_y.nxdata = d2
-#     else:
-#         source.beam_size_x.nxdata = d1
-#         source.beam_size_y.nxdata = d1
-#     # sample
-#     sample = root.entry0.sample
-#     sample.sample_name = header['Comment']
-#     sample.thickness.nxdata = 1.5
-#     sample.x_position.nxdata = float(header['x'])
-#     sample.y_position.nxdata = float(header['z'])
-#     sample.pitch.nxdata = float(header['om'])
-#     sample.yaw.nxdata = float(header['phi'])
-#     sample.roll.nxdata = 0.0
-#     sample.temperature.nxdata = float(header['Temperature'])
-#     # link data field to detector data
-#     if 'data' in root.entry0:
-#         del root['entry0/data']
-#         root.entry0.data = nx.NXdata(attrs={'interpretation': b"image",
-#                                             'signal': "data"})
-#     root.entry0.data.makelink(root.entry0.instrument.detector0.data)
-#     root.entry0.attrs['default'] = 'data'
-#     # save nexus file with the same name as the edf file and the same folder but with .nxs extension
-#     new_name = filename.split('.')[0]
-#     new_name += '.nxs'
-#     try:
-#         root.save(new_name, mode='w')
-#         root.close()
-#     except NeXusError:
-#         print('error')
-#         if os.path.exists(new_name):
-#             print('already here')
-#             os.remove(new_name)
-#             root.save(new_name, mode='w')
-#             root.unlock()
-#         else:
-#             print('something else')
-#     #
-#     return root
+    return root
 
 
 # TODO: finish that
@@ -425,21 +286,22 @@ def sansone2nxsas(filename):
     root.entry0.data0.makelink(root.entry0.instrument.detector0.data)
     root.entry0.attrs['default'] = 'data0'
     root_ini.close()
-    new_name = filename.split('.')[0]
-    new_name += '.nxs'
-    try:
-        root.save(new_name, mode='w')
-        root.close()
-    except NeXusError:
-        print('error')
-        if os.path.exists(new_name):
-            print('already here')
-            os.remove(new_name)
-            root.save(new_name, mode='w')
-            root.unlock()
-        else:
-            print('something else')
-    return new_name
+    # new_name = filename.split('.')[0]
+    # new_name += '.nxs'
+    # try:
+    #     root.save(new_name, mode='w')
+    #     root.close()
+    # except NeXusError:
+    #     print('error')
+    #     if os.path.exists(new_name):
+    #         print('already here')
+    #         os.remove(new_name)
+    #         root.save(new_name, mode='w')
+    #         root.unlock()
+    #     else:
+    #         print('something else')
+    # return new_name
+    return root
 
 
 def paxy2nxsas(filename):
@@ -558,22 +420,23 @@ def paxy2nxsas(filename):
                                              'signal': "data"})
     root.entry0.data0.makelink(root.entry0.instrument.detector0.data)
     root.entry0.attrs['default'] = 'data0'
-    new_name = filename.split('.')[0]
-    new_name += '.nxs'
-    try:
-        root.save(new_name, mode='w')
-        root.close()
-    except NeXusError:
-        print('error')
-        if os.path.exists(new_name):
-            print('already here')
-            os.remove(new_name)
-            root.save(new_name, mode='w')
-            root.unlock()
-            root.close()
-        else:
-            print('something else')
-    return new_name
+    # new_name = filename.split('.')[0]
+    # new_name += '.nxs'
+    # try:
+    #     root.save(new_name, mode='w')
+    #     root.close()
+    # except NeXusError:
+    #     print('error')
+    #     if os.path.exists(new_name):
+    #         print('already here')
+    #         os.remove(new_name)
+    #         root.save(new_name, mode='w')
+    #         root.unlock()
+    #         root.close()
+    #     else:
+    #         print('something else')
+    # return new_name
+    return root
 
 
 if __name__ == '__main__':
