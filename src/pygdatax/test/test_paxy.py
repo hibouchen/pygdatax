@@ -38,17 +38,17 @@ class TestPaxyTreatment(unittest.TestCase):
             for i in range(len(self.sample[key])):
                 scatt = self.sample[key][i][0] + '.32'
                 trans = self.sample[key][i][1] + '.32'
-                cansas.paxy2nxsas(os.path.join(self.directory, scatt))
-                cansas.paxy2nxsas(os.path.join(self.directory, trans))
+                cansas.convert2nxsas(os.path.join(self.directory, scatt))
+                cansas.convert2nxsas(os.path.join(self.directory, trans))
         for key in self.standards:
             for files in self.standards[key]:
                 if type(files) == list:
                     for f in files:
                         if f is not None:
-                            cansas.paxy2nxsas(os.path.join(self.directory, f + '.32'))
+                            cansas.convert2nxsas(os.path.join(self.directory, f + '.32'))
                 else:
                     if files is not None:
-                        cansas.paxy2nxsas(os.path.join(self.directory, files + '.32'))
+                        cansas.convert2nxsas(os.path.join(self.directory, files + '.32'))
 
     def test_b_transmission(self):
         for key in self.standards:
