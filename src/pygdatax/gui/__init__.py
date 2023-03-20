@@ -1311,18 +1311,6 @@ class DataView(PlotWindow):
         self.setDefaultColormap(colors.Colormap(name='jet', normalization='log',
                                                 vmin=None, vmax=None, autoscaleMode='stddev3')
                                 )
-        # roi table widget
-        # self.roiDock = qt.QDockWidget('rois', self)
-        # # self.treatmentDock.setStyleSheet("border: 5px solid black")
-        # self.roiDock.setFeatures(qt.QDockWidget.DockWidgetFloatable |
-        #                          qt.QDockWidget.DockWidgetMovable)
-        # self.roiTableWidget = RegionOfInterestTableWidget(self)
-        # self.roiTableWidget.setRegionOfInterestManager(self.roiManager)
-        # self.roiDock.setWidget(self.roiTableWidget)
-        # self.roiDock.setFloating(False)
-        # replace the addTabbedwidget metho of the plot window
-        # self._dockWidgets.append(self.roiDock)
-        # self.addDockWidget(qt.Qt.BottomDockWidgetArea, self.roiDock)
 
     def updateAddedRegionOfInterest(self, roi):
         """Called for each added region of interest: set the name"""
