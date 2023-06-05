@@ -687,10 +687,22 @@ def concatnxdata(nxdataList):
     for key, attr in zip(field_keys, attrsList):
         m = np.concatenate([data[key].nxdata for data in nxdataList])
         data_conc.insert(nx.NXfield(m, name=key, attrs=attr))
+
     data_conc.attrs['signal'] = signal_key
     data_conc.attrs['axes'] = axes_key
+    #sort data
+    indexes = np.argsort(data_conc[axes_key].nxdata)
+    x_concat = data_conc[axes_key].nxdata[indexes]
+    data_conc[axes_key].nxdata = x_concat
+    y_concat = data_conc[signal_key].nxdata[indexes]
+    data_conc[signal_key] = y_concat
+    if signal_key + '_errors' in data_conc:
+       dy = data_conc[signal_key + '_errors'].nxdata[indexes]
+       data_conc[signal_key + '_errors'].nxdata = dy
+    if axes_key + '_errors' in data_conc:
+        dx = data_conc[axes_key + '_errors'].nxdata[indexes]
+        data_conc[axes_key + '_errors'].nxdata = dx
     return data_conc
-
 
 def save_as_txt(filename):
     root = nx.nxload(filename, mode='r')
