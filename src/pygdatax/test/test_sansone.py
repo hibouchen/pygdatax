@@ -166,7 +166,7 @@ class TestSansOneTreatment(unittest.TestCase):
                 sans.normalization_factor(os.path.join(self.directory, self.prefix + self.sample[key][i][0]+'.nxs'),
                                           factor=norm_factor[i])
 
-    def test_red_tabale(self):
+    def test_red_table(self):
         os.chdir(self.directory)
         sans.treat_table('redAuto_table.xlsx', prefix=self.prefix)
     # def test_h_cuts(self):

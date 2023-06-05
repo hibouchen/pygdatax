@@ -9,6 +9,7 @@ import nexusformat.nexus as nx
 from typing import Union
 import openpyxl
 from pygdatax.cansas import convert2nxsas
+import shutil
 
 def get_default_reduction_parameters(root):
     """
@@ -739,31 +740,48 @@ def treat_table(excelfile, prefix='', extension='.hdf'):
         sub_file = ws.cell(5,i+1).value
         norm_file = ws.cell(6, i+1).value
         for j in range(8,ws.max_row):
-            sample_name = ws['K'][j]
+            sample_name = ws['K'][j].value
+            thickness = ws['J'][j].value
+            if not thickness:
+                thickness = 1
+            ws.cell(j, i + 2).value = None
             scatt_file = prefix + str(ws.cell(j,i).value) + extension
             trans_file = prefix + str(ws.cell(j, i+1).value) + extension
-            print(scatt_file)
-            print(trans_file)
 
             # convert2nxsas(os.path.join(self.directory, scatt_file))
             # convert2nxsas(os.path.join(self.directory, trans_file))
-
             try:
                 convert2nxsas(scatt_file)
                 convert2nxsas(trans_file)
+                root = nx.nxload(scatt_file)
+                # set wavelength to 5A
+                root.entry0.instrument.source.incident_wavelength.nxdata = 5
+                root.close()
+                root = nx.nxload(trans_file)
+                root.entry0.instrument.source.incident_wavelength.nxdata = 5
+                root.close()
                 scatt_file = scatt_file.split('.')[0] + '.nxs'
                 trans_file = trans_file.split('.')[0] + '.nxs'
                 status = 'ok'
             except:
                 status = 'not ok'
+                if os.path.exists(scatt_file):
+                    print(scatt_file + 'not treated')
             if status == 'ok':
-                set_transmission(scatt_file, trans_file=trans_file,
+                tr = set_transmission(scatt_file, trans_file=trans_file,
                                       direct_beam_file=fd_trans_file,
                                       roi=[59, 59, 69, 69])
+                ws.cell(j,i+2) .value =  round(tr,4)
                 x0, y0 = find_direct_beam(fd_center_file, roi=[59, 59, 69, 69])
                 set_beam_center(scatt_file, x0=x0, y0=y0, detector_number=0)
-                print(sub_file)
-                print(norm_file)
-                reduction2D(scatt_file, sub_file=sub_file, norm_file=norm_file)
+                reduction2D(scatt_file, sub_file=sub_file, norm_file=norm_file, thickness=thickness)
                 azimutal_integration(scatt_file)
+                normalization_factor(scatt_file, factor=0.909)
+                # copy file with the godd name
+                if sample_name:
+                    new_filename = sample_name + '_config' + str(divmod(i,3)[0]+1) + '.nxs'
+                    shutil.copyfile(scatt_file,new_filename)
+        # save excel file with computed transmission
+        wb.save(excelfile)
+        wb.close()
 

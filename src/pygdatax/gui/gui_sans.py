@@ -1,14 +1,16 @@
 from pygdatax.gui import DataView
 from silx.gui import qt
 from pygdatax.icons import getQIcon
+from pygdatax.gui import NexusTreeWidget, DataView, CommandTreatmentWidget, FunctionListWidget
 import os
+from pygdatax.instruments import sans
 
 
 class DataFileBrowserWidget(qt.QWidget):
 
     filesSelectedChanged = qt.pyqtSignal(list)
-    def __init__(self):
-        super().__init__()
+    def __init__(self,parent=None):
+        super().__init__(parent=parent)
         # settings
         self.settings = qt.QSettings()
         # directory picker
@@ -64,9 +66,9 @@ class DataFileBrowserWidget(qt.QWidget):
         filter = filter.split(')')[0]
         model = self.fileListView.model()
         if filter == '*.*':
-            model.setNameFilter([])
+            model.setNameFilters([])
         else:
-            model.setNameFilter([filter])
+            model.setNameFilters([filter])
     def set_directory(self):
         text = self.directoryLineEdit.text()
         if os.path.exists(text):
@@ -74,7 +76,17 @@ class DataFileBrowserWidget(qt.QWidget):
             model.setRootPath(text)
             self.fileListView.setRootIndex(model.index(text))
             self.settings.setValue('directory',text)
+            os.chdir(text)
 
+    def get_selected_files(self):
+        fileList = []
+        model = self.fileListView.model()
+        indexes = self.fileListView.selectedIndexes()
+        # for i in index.indexes():
+        for i in indexes:
+            if not model.isDir(i):
+                fileList.append(model.filePath(i))
+        return fileList
     def choose_directory(self):
         basedir = os.path.expanduser("~")
         fname = qt.QFileDialog.getExistingDirectory(self, 'Select data directory', basedir,
@@ -85,7 +97,9 @@ class DataFileBrowserWidget(qt.QWidget):
     def on_selection_changed(self, index):
         fileList = []
         model = self.fileListView.model()
-        for i in index.indexes():
+        indexes = self.fileListView.selectedIndexes()
+        # for i in index.indexes():
+        for i in indexes:
             if not model.isDir(i):
                 fileList.append(model.filePath(i))
         self.filesSelectedChanged.emit(fileList)
@@ -123,10 +137,95 @@ class DataFileBrowserWidget(qt.QWidget):
         # action = menu.exec_(self.mapToGlobal(event))
 
 #
+
+class SansMainWindow(qt.QMainWindow):
+    
+    def __init__(self):
+        super().__init__()
+        self.fileBrowser = DataFileBrowserWidget()
+        self.nexusTree = NexusTreeWidget()
+        self.plotWindow = DataView()
+        # treatment dock widget
+        self.treatmentDock = qt.QDockWidget('treatment', self)
+        # self.treatmentDock.setStyleSheet("border: 5px solid black")
+        self.treatmentDock.setFeatures(qt.QDockWidget.DockWidgetFloatable |
+                                       qt.QDockWidget.DockWidgetMovable)
+        self.editor = CommandTreatmentWidget(self, module=sans)
+        self.treatmentDock.setWidget(self.editor)
+        self.treatmentDock.setFloating(False)
+        # replace the addTabbedwidget metho of the plot window
+        self.plotWindow._dockWidgets.append(self.treatmentDock)
+        self.plotWindow.addDockWidget(qt.Qt.RightDockWidgetArea, self.treatmentDock)
+        # Add function list widget
+        self.functionListWidget = FunctionListWidget(parent=self, module=sans)
+        self.functionListDock = qt.QDockWidget('functions', self)
+        self.functionListDock.setFeatures(qt.QDockWidget.DockWidgetFloatable |
+                                          qt.QDockWidget.DockWidgetMovable)
+        self.functionListDock.setFloating(False)
+        self.functionListDock.setWidget(self.functionListWidget)
+        self.plotWindow._dockWidgets.append(self.functionListDock)
+        self.plotWindow.tabifyDockWidget(self.treatmentDock, self.functionListDock)
+        self.functionListDock.show()
+        # self.treatmentDock.setAllowedAreas(qt.Qt.BottomDockWidgetArea)
+        # self.addDockWidget(qt.Qt.RightDockWidgetArea, self.treatmentDock)
+        self.treatmentDock.show()
+
+
+        centralWidget = qt.QWidget()
+        hlayout = qt.QHBoxLayout()
+        vlayout = qt.QVBoxLayout()
+        vlayout.addWidget(self.fileBrowser)
+        vlayout.addWidget(self.nexusTree)
+        hlayout.addLayout(vlayout)
+        hlayout.addWidget(self.plotWindow)
+        centralWidget.setLayout(hlayout)
+        self.setCentralWidget(centralWidget)
+
+        # connect signal
+        self.fileBrowser.filesSelectedChanged.connect(self.on_fileChanged)
+        self.nexusTree.selectedNodeChanged.connect(self.on_nxtree_clicked)
+        # treatement run
+        self.editor.runClicked.connect(self.run_function)
+        self.functionListWidget.runFunction.connect(self.run_function)
+        self.functionListWidget.stackFunction.connect(self.stack_fucntion)
+    def on_fileChanged(self, fileList):
+        nexusList = [file for file in fileList if file.endswith('.nxs')]
+        self.nexusTree.load_files(fileList)
+        self.plotWindow.displayNxs(fileList)
+
+    def on_nxtree_clicked(self, nodes):
+        self.plotWindow.displayNxTree(nodes)
+
+    def run_function(self, cmdList):
+        qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
+        if type(cmdList) is not list:
+            cmdList = [cmdList]
+        selectedFiles = self.fileBrowser.get_selected_files()
+        model = self.nexusTree.treeview.findHdf5TreeModel()
+        model.clear()
+        for file in selectedFiles:
+            for script in cmdList:
+                for line in script.splitlines():
+                    cmd = 'sans.' + line.replace('root', '\'' + file.replace('\\', '/') + '\'')
+                    try:
+                        eval(cmd)
+                        # print(cmd)
+                    except:
+                        print('command : '+cmd+'not performed on:' + file)
+            # model.insertFile(file)
+        self.nexusTree.operationPerformed.emit()
+        self.fileBrowser.filesSelectedChanged.emit(selectedFiles)
+        qt.QApplication.restoreOverrideCursor()
+
+    def stack_fucntion(self, cmd):
+        self.editor.stack_command(cmd)
+
+
 if __name__ == '__main__':
     import sys
     app = qt.QApplication([])
-    window = DataFileBrowserWidget()
+    # window = DataFileBrowserWidget()
+    window = SansMainWindow()
     # window.directoryLineEdit.setText('../../../example_data/PAXY')
     window.show()
     sys.exit(app.exec_())
