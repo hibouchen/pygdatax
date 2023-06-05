@@ -23,6 +23,8 @@ def convert2nxsas(filepath, temporary=False):
         root = edf2nxsas(filepath)
     elif extension == '.32':
         root = paxy2nxsas(filepath)
+    elif extension == '.hdf':
+        root = sansone2nxsas(filepath)
     else:
         pass
     if temporary:
@@ -223,9 +225,11 @@ def edf2nxsas(filename):
 
     return root
 
-
+# deadtime SANSONE 6.6e-7 second
+# normalizatoin factor 5A : 0.909 6A : 0.989 8A: 1.09, 10A: 1.2, 12A : 1.452
+# you have to multiply by this factor
 # TODO: finish that
-def sansone2nxsas(filename):
+def sansone2nxsas(filename, pinhole=7):
     root_ini = nx.nxload(filename)
     entry = root_ini.entry1
     root = createEmptyNXsas(spectro_name='SANS-I')
@@ -235,8 +239,8 @@ def sansone2nxsas(filename):
     # aperture
     root.entry0.instrument.aperture.shape = 'circular'
     # TODO : put the rigth collimation geometry
-    root.entry0.instrument.aperture.x_gap.nxdata = 10
-    root.entry0.instrument.aperture.y_gap.nxdata = 10
+    root.entry0.instrument.aperture.x_gap.nxdata = pinhole
+    root.entry0.instrument.aperture.y_gap.nxdata = pinhole
     # collimator
     root.entry0.instrument.collimator.length.nxdata = entry.SANS.collimator.length.nxdata[0]*1000  # in mm
     root.entry0.instrument.collimator.distance.nxdata = 0  # We assume no shift between last slit and the sample
@@ -251,24 +255,23 @@ def sansone2nxsas(filename):
     det.y_position.nxdata = 0.0
     det.x_pixel_size.nxdata = 7.5
     det.y_pixel_size.nxdata = 7.5
+    det.dead_time = 6.6 * 1e-7
     # monitor
     # TODO : choose the write monitor. According to Joachim, this is the last one with non zero value butfor viai e
-    moni = root.entry0.instrument.monitor
+    moni = root.entry0.monitor
     moni.count_time.nxdata = entry.SANS.detector.counting_time[0]
-    moni.integral.nxdata = entry.SANS.detector.preset[0]
-    # moni.integral.nxdata = entry.SANS.monitor_7.counts[0]
+    # moni.integral.nxdata = entry.SANS.detector.preset[0]
+    moni.integral.nxdata = entry.SANS.monitor2.counts[0]
     moni.mode = entry.SANS.detector.count_mode[0]
     # source
     source = root.entry0.instrument.source
-    source.shape = 'circular'
-    # TODO: put the right collimation apertures
-    source.beam_size_x.nxdata = 10.0  # arbitrary
-    source.beam_size_y.nxdata = 10.0  # arbitrary
+    source.shape = 'rectangular'
+    source.beam_size_x.nxdata = 50  # arbitrary
+    source.beam_size_y.nxdata = 50  # arbitrary
     source.description = 'SINQ'
     source.incident_wavelength.nxdata = entry.SANS['Dornier-VS/lambda'][0]/10 # conversion in Angstrom
-    # TODO: check velocity selctor wavelength spread. I fix it to 11.6% as for PAXY
-    source.incident_wavelength.nxdata = entry.SANS['Dornier-VS/lambda'][0] / 10
-    source.incident_wavelength_spread.nxdata = 0.116
+    source.incident_wavelength.nxdata = entry.SANS['Dornier-VS/lambda'][0] * 10
+    source.incident_wavelength_spread.nxdata = 0.10
     # sample
     sample = root.entry0.sample
     sample.name = entry.sample.name[0]
@@ -277,6 +280,7 @@ def sansone2nxsas(filename):
     # TODO: check postion and angle of sample
     sample.x_position.nxdata = entry.sample.x_position[0]
     sample.y_position.nxdata = entry.sample.y_position[0]
+    sample.temperature.nxdata = entry.sample.temperature
     # data field
     # link data field to detector data
     if 'data0' in root.entry0:

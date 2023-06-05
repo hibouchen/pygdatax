@@ -7,7 +7,8 @@ import os
 import fabio
 import nexusformat.nexus as nx
 from typing import Union
-
+import openpyxl
+from pygdatax.cansas import convert2nxsas
 
 def get_default_reduction_parameters(root):
     """
@@ -471,16 +472,23 @@ def azimutal_integration(root: nx.NXroot, bins: int = None) -> None:
         r, intensity, sigma, dr = flib.regiso(m, mask_data, x0, y0, x_pixel_size, y_pixel_size,
                                               bins[i], error=error)
         wavelength = entry['instrument/source/incident_wavelength'].nxdata
+        dlsurl = entry['instrument/source/incident_wavelength_spread'].nxdata
         distance = entry['instrument/detector' + str(i) + '/distance'].nxdata
         theta = np.arctan(r/distance)
         q = 4 * np.pi / wavelength * np.sin(theta / 2)
+        # compute resolution
+        # TODO : upgrade computation of collimation
+        r1 = entry['instrument/source/beam_size_x'].nxdata / 2
+        r2 = entry['instrument/aperture/x_gap'].nxdata / 2
+        dcol = entry['instrument/collimator/length'].nxdata
+        q, dq = flib.qResolPinhole(r, dr, wavelength, dlsurl, r1, r2, dcol, distance)
         entry['data'+str(i)] = nx.NXdata()
         # new_entry.data.I = nx.NXfield(i, units='counts')  # uncertainties='I_errors'
         entry['data'+str(i)].nxsignal = nx.NXfield(intensity, name=signal_key, attrs={'interpretation': 'spectrum',
                                                                                     'units': sig_unit})
         entry['data'+str(i)].nxerrors = sigma
         entry['data'+str(i)].nxaxes = nx.NXfield(q, name='Q', attrs={'units': '1/A'})
-        # entry['data'+str(i)].r_errors = nx.NXfield(dr, attrs={'units': 'mm'})
+        entry['data'+str(i)].Q_errors = nx.NXfield(dq, attrs={'units': '1/A'})
     # new_entry.data.nxerrors = sigma
     # new_entry.process = nx.NXprocess(program='azimutal integration',
     #                                  sequence_index=1,
@@ -716,3 +724,46 @@ def set_distance(root: nx.NXroot, distance: float = None, detector_number: int =
     if distance:
         root.entry0.instrument['detector'+str(detector_number)].distance = distance
     return
+
+def treat_table(excelfile, prefix='', extension='.hdf'):
+    wb = openpyxl.open(excelfile)
+    ws = wb[wb.sheetnames[0]]
+    for i in [1,4,7]:
+        fd_center_file = prefix + str(ws.cell(2,i+1).value) + extension
+        fd_trans_file = prefix + str(ws.cell(3,i+1).value) + extension
+        convert2nxsas(fd_center_file)
+        convert2nxsas(fd_trans_file)
+        fd_center_file = fd_center_file.split('.')[0] + '.nxs'
+        fd_trans_file = fd_trans_file.split('.')[0] + '.nxs'
+        mask_file = ws.cell(4,i+1).value
+        sub_file = ws.cell(5,i+1).value
+        norm_file = ws.cell(6, i+1).value
+        for j in range(8,ws.max_row):
+            sample_name = ws['K'][j]
+            scatt_file = prefix + str(ws.cell(j,i).value) + extension
+            trans_file = prefix + str(ws.cell(j, i+1).value) + extension
+            print(scatt_file)
+            print(trans_file)
+
+            # convert2nxsas(os.path.join(self.directory, scatt_file))
+            # convert2nxsas(os.path.join(self.directory, trans_file))
+
+            try:
+                convert2nxsas(scatt_file)
+                convert2nxsas(trans_file)
+                scatt_file = scatt_file.split('.')[0] + '.nxs'
+                trans_file = trans_file.split('.')[0] + '.nxs'
+                status = 'ok'
+            except:
+                status = 'not ok'
+            if status == 'ok':
+                set_transmission(scatt_file, trans_file=trans_file,
+                                      direct_beam_file=fd_trans_file,
+                                      roi=[59, 59, 69, 69])
+                x0, y0 = find_direct_beam(fd_center_file, roi=[59, 59, 69, 69])
+                set_beam_center(scatt_file, x0=x0, y0=y0, detector_number=0)
+                print(sub_file)
+                print(norm_file)
+                reduction2D(scatt_file, sub_file=sub_file, norm_file=norm_file)
+                azimutal_integration(scatt_file)
+

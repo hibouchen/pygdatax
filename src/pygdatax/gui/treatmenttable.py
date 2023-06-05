@@ -267,6 +267,19 @@ class ReductionParametersTabWidget(qt.QTabWidget):
         for i in range(nDet):
             self.addTab(ReductionParametersWidget(parent=self), 'detector' + str(i))
 
+    def get_detectorNumber(self):
+        return self.count()
+
+    def set_detector_number(self, nDet):
+        prevndet = self.get_detectorNumber()
+        while prevndet > nDet:
+            self.removeTab(prevndet-1)
+            prevndet -=1
+
+        while prevndet < nDet:
+            self.addTab(ReductionParametersWidget(parent=self), 'detector' + str(prevndet))
+            prevndet +=1
+
     def get_parameters(self):
         d_all = {}
         nDet = self.count()
@@ -307,6 +320,16 @@ class ReductionPackageWidget(qt.QWidget):
         # layout
         layout = qt.QVBoxLayout()
         layout.addWidget(self.directoryBrowser)
+        # detector number
+        self.detNumberSpinBox = qt.QSpinBox()
+        self.detNumberSpinBox.setMinimum(1)
+        self.detNumberSpinBox.setValue(nDet)
+        detlayout = qt.QHBoxLayout()
+        detlayout.addStretch(1)
+        detlayout.addWidget(qt.QLabel('detector number:'))
+        detlayout.addWidget(self.detNumberSpinBox)
+        detlayout.addStretch(1)
+        layout.addLayout(detlayout)
         layout.addWidget(self.parameterTabWidget)
         #roi
         hlayout = qt.QHBoxLayout()
@@ -317,7 +340,6 @@ class ReductionPackageWidget(qt.QWidget):
         hlayout.addWidget(self.roiHeightLineEdit)
         hlayout.addStretch(1)
         layout.addLayout(hlayout)
-        layout.addWidget(self.makePackageButton)
         layout.addWidget(self.table)
         layout.addWidget(self.makePackageButton)
         # filename of the package to be saved
@@ -338,6 +360,7 @@ class ReductionPackageWidget(qt.QWidget):
         self.directoryBrowser.directoryChanged.connect(self.on_directoryChanged)
         self.table.show_data_clicked.connect(self.on_showData)
         self.makePackageButton.clicked.connect(self.on_makePackage)
+        self.detNumberSpinBox.valueChanged.connect(self.on_nDetChanged)
         # init directory
         if directory and os.path.isdir(directory):
             self.directoryBrowser.set_directory(directory)
@@ -346,9 +369,7 @@ class ReductionPackageWidget(qt.QWidget):
         self.table.set_directory(path)
 
     def on_showData(self, filepath):
-        w = DataView()
-
-        w.addImage()
+        # TODO : finish that
         pass
 
     def on_makePackage(self):
@@ -379,7 +400,7 @@ class ReductionPackageWidget(qt.QWidget):
                     sans.set_beam_center(files[key][0], x0=x0[j], y0=y0[j], detector_number=j)
                 tList[i] = sans.set_transmission(files[key][0], trans_file=files[key][1],
                                                  direct_beam_file=files[key][2], roi=roi)
-        packagepath, _ = qt.QFileDialog.getSaveFileName(self, "Save reduction package", "", "All (*.*) ; Nexus (*.nxs)", options=qt.QFileDialog.DontUseNativeDialog)
+        packagepath, _ = qt.QFileDialog.getSaveFileName(self, "Save reduction package", self.directoryBrowser.directory, "All (*.*) ;; Nexus (*.nxs)", options=qt.QFileDialog.DontUseNativeDialog)
         if packagepath:
         # packagepath = os.path.join(self.table.model().get_directory(),'lot0.nxs')
             for key in files:
@@ -394,6 +415,41 @@ class ReductionPackageWidget(qt.QWidget):
             index = model.index(i, 3)
             if trans:
                 model.setData(index, trans)
+
+    def on_nDetChanged(self):
+        newdet = self.detNumberSpinBox.value()
+        self.parameterTabWidget.set_detector_number(newdet)
+
+    def on_compute_transmission(self):
+        files = self.table.get_files()
+        params = self.parameterTabWidget.get_parameters()
+        x0 = params["x0"]
+        y0 = params["y0"]
+        tList = len(files) * [None]
+        try:
+            roi_width = float(self.roiWidthLineEdit.text())
+            roi_heigth = float(self.roiHeightLineEdit.text())
+            roi = [int(x0[0] - roi_width / 2), int(y0[0] - roi_heigth / 2), int(x0[0] + roi_width / 2),
+                   int(y0[0] + roi_heigth / 2)]
+        except TypeError:
+            roi = [None, None, None, None]
+        for i, key in enumerate(files):
+            # scattering file
+            if files[key][0]:
+                files[key][0] = cansas.convert2nxsas(files[key][0])
+            # transmission file
+            if files[key][1]:
+                files[key][1] = cansas.convert2nxsas(files[key][1])
+            # direct_beam
+            if files[key][2]:
+                files[key][2] = cansas.convert2nxsas(files[key][2])
+
+            if files[key][0]:
+                for j in range(len(x0)):
+                    sans.set_beam_center(files[key][0], x0=x0[j], y0=y0[j], detector_number=j)
+                tList[i] = sans.set_transmission(files[key][0], trans_file=files[key][1],
+                                                 direct_beam_file=files[key][2], roi=roi)
+
 
     def on_quit(self):
         self.close()

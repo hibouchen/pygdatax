@@ -20,6 +20,7 @@ class DataFileBrowserWidget(qt.QWidget):
         # file listview
         self.fileListView = qt.QListView()
         model = qt.QFileSystemModel(parent=self)
+        model.setReadOnly(False)
         model.setFilter(qt.QDir.Files|qt.QDir.AllDirs | qt.QDir.NoDot)
         model.setNameFilterDisables(False)
         self.fileListView.setModel(model)
@@ -30,8 +31,8 @@ class DataFileBrowserWidget(qt.QWidget):
         else:
             model.setRootPath("")
             self.fileListView.setRootIndex(model.index(""))
-        self.fileListView.setContextMenuPolicy(qt.Qt.CustomContextMenu)
-        self.fileListView.customContextMenuRequested.connect(self.on_context_menu)
+        # self.fileListView.setContextMenuPolicy(qt.Qt.CustomContextMenu)
+        # self.fileListView.customContextMenuRequested.connect(self.on_context_menu)
 
         # filter combobox
         self.filterComboBox = qt.QComboBox()
@@ -97,9 +98,30 @@ class DataFileBrowserWidget(qt.QWidget):
         print(model.isDir(index))
 
     def on_context_menu(self,event):
-        # TODO : add rename file and remove file actions in context menu
-        print('context')
-        # print(self.fileListView.itemAt(event))
+        pass
+        # print('context')
+        # menu = qt.QMenu()
+        # emptyCellAction = qt.QAction(getQIcon('empty_cell.ico'), 'empty cell')
+        # emptyCellAction.triggered.connect(self._set_empty_cell)
+        # darkAction = qt.QAction(getQIcon('dark.ico'), 'dark')
+        # darkAction.triggered.connect(self._set_dark)
+        # emptyBeamAction = qt.QAction(getQIcon('beam.ico'), 'empty beam')
+        # emptyBeamAction.triggered.connect(self._set_empty_beam)
+        # # trashAction = qt.QAction(getQIcon('cross.ico'), 'trash')
+        # # trashAction.triggered.connect(self._set_trash)
+        # sampleAction = qt.QAction('sample')
+        # sampleAction.triggered.connect(self._set_sample)
+        # maskAction = qt.QAction(getQIcon('mask.ico'), 'mask')
+        # maskAction.triggered.connect(self._set_mask)
+        # # build menu
+        # menu.addAction(darkAction)
+        # menu.addAction(emptyCellAction)
+        # menu.addAction(emptyBeamAction)
+        # # menu.addAction(trashAction)
+        # menu.addAction(sampleAction)
+        # menu.addAction(maskAction)
+        # action = menu.exec_(self.mapToGlobal(event))
+
 #
 if __name__ == '__main__':
     import sys
