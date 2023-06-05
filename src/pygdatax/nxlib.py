@@ -678,7 +678,8 @@ def concatnxdata(nxdataList):
     if len(nxdataList) <= 1:
         return
     field_keys = list(nxdataList[0].keys())
-    field_keys.remove('title')
+    if 'title' in field_keys:
+        field_keys.remove('title')
     attrsList = [nxdataList[0][i].attrs for i in field_keys]
     signal_key = nxdataList[0].signal
     axes_key = nxdataList[0].axes
