@@ -10,6 +10,7 @@ from typing import Union
 import openpyxl
 from pygdatax.cansas import convert2nxsas
 import shutil
+import warnings
 
 def get_default_reduction_parameters(root):
     """
@@ -692,7 +693,7 @@ def cut(root: nx.NXroot, xmin: float = None, xmax: float = None, detector_number
 
 # TODO : finish this
 @nxlib.treatment_function(output_file=True, new_entry=False)
-def concat(concat_file, *args):
+def concat(concat_file: str, *args: object) -> None:
     """
     Concatenate 1D data files
     :param concat_file: file path of the generated concatenated file
@@ -717,6 +718,8 @@ def concat(concat_file, *args):
             root.close()
         nxdata_conc = nxlib.concatnxdata(nxdataList)
         new_root['entry0/' + key] = nxdata_conc
+        new_root.attrs['default'] = 'entry0'
+        new_root.entry0.attrs['default'] = 'data0'
         new_root.close()
     return
 
@@ -747,26 +750,36 @@ def treat_table(excelfile, prefix='', extension='.hdf'):
             ws.cell(j, i + 2).value = None
             scatt_file = prefix + str(ws.cell(j,i).value) + extension
             trans_file = prefix + str(ws.cell(j, i+1).value) + extension
+            status = 'ok'
+            if os.path.exists(scatt_file):
+                print(scatt_file)
+                try:
+                    convert2nxsas(scatt_file)
+                    scatt_file = scatt_file.split('.')[0] + '.nxs'
+                    root = nx.nxload(scatt_file, mode='rw')
+                    # TODO: remove manual wavelength setting
+                    root.entry0.instrument.source.incident_wavelength.nxdata = 5
+                    root.close()
+                except nx.NeXusError:
+                    status = 'not ok'
+                    warnings.warn('datafile %s could not be converted to NXsas' % scatt_file)
 
-            # convert2nxsas(os.path.join(self.directory, scatt_file))
-            # convert2nxsas(os.path.join(self.directory, trans_file))
-            try:
-                convert2nxsas(scatt_file)
-                convert2nxsas(trans_file)
-                root = nx.nxload(scatt_file)
-                # set wavelength to 5A
-                root.entry0.instrument.source.incident_wavelength.nxdata = 5
-                root.close()
-                root = nx.nxload(trans_file)
-                root.entry0.instrument.source.incident_wavelength.nxdata = 5
-                root.close()
-                scatt_file = scatt_file.split('.')[0] + '.nxs'
-                trans_file = trans_file.split('.')[0] + '.nxs'
-                status = 'ok'
-            except:
+            else:
                 status = 'not ok'
-                if os.path.exists(scatt_file):
-                    print(scatt_file + 'not treated')
+
+            if os.path.exists(trans_file):
+                try:
+                    convert2nxsas(os.path.join(trans_file))
+                    trans_file = trans_file.split('.')[0] + '.nxs'
+                    # TODO: remove manual wavelength setting
+                    root = nx.nxload(trans_file, mode='rw')
+                    root.entry0.instrument.source.incident_wavelength.nxdata = 5
+                    root.close()
+                except nx.NeXusError:
+                    warnings.warn('datafile %s could not be converted to NXsas' % trans_file)
+                    status = 'not ok'
+            else:
+                status = 'not ok'
             if status == 'ok':
                 tr = set_transmission(scatt_file, trans_file=trans_file,
                                       direct_beam_file=fd_trans_file,
