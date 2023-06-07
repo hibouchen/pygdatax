@@ -272,10 +272,10 @@ class SansMainWindow(qt.QMainWindow):
         file_menu.addAction('Exit', self.destroy)
         convert2nxsAction = qt.QAction('Convert selected files in NXsas files')
         convert2nxsAction.triggered.connect(self.convert2nxsas)
-        tools_menu.addAction(tools_menu)
+        tools_menu.addAction(convert2nxsAction)
 
 
-    def convertnxsas(self):
+    def convert2nxsas(self):
         fileList = self.fileBrowser.get_selected_files()
         for file in fileList:
             if not file.endswith('.nxs'):
