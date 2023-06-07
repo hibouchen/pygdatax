@@ -702,7 +702,8 @@ def concat(concat_file: str, *args: object) -> None:
     """
     if len(args) <= 1:
         raise ValueError("More than one file is needed to be concatenated")
-    root = nx.nxload(args[0], mode='r')
+    print(concat_file)
+    root = nx.nxload(args[0], mode='rw')
     new_root = nx.nxload(concat_file, mode='w')
     last_entry_key = nxlib.get_last_entry_key(root)
     nxlib.copy_entry(new_root, root, 'entry0', last_entry_key)
@@ -798,3 +799,38 @@ def treat_table(excelfile, prefix='', extension='.hdf'):
         wb.save(excelfile)
         wb.close()
 
+def save_as_txt(filename):
+    if not filename.endswith('.nxs'):
+        print('cannot convert non nexus file')
+        return
+    root = nx.nxload(filename, mode='r')
+    last_key = nxlib.get_last_entry_key(root)
+    try:
+        sample_description = root[last_key].sample.sample_name.nxdata.decode()
+    except AttributeError:
+        sample_description = root[last_key].sample.sample_name.nxdata
+    data = root[last_key + '/data']
+    signal_key = data.signal
+    if isinstance(data[signal_key], nx.tree.NXlinkfield):
+        signal_key = data.nxsignal.nxtarget
+    else:
+        signal_key = last_key + '/data/' + data.signal
+    y = root[signal_key].nxdata
+    dy = data.nxerrors
+    if len(y.shape) > 1:
+        print("Cannot save 2D data as .txt file")
+        return
+
+    x = data.nxaxes[0].nxdata
+    dx = None
+    if data.axes+'_errors' in data:
+        dx = data[data.axes+'_errors'].nxdata
+    if dx is not None and dy is not None:
+        mat = np.stack((x, y, dy, dx))
+    elif dx is None and dy is not None:
+        mat = np.stack((x, y, dy))
+    else:
+        mat = np.stack((x, y))
+    newfile = filename.split('.')[0]+'_'+sample_description+'.txt'
+    np.savetxt(newfile, mat.transpose(), delimiter='\t')
+    pass

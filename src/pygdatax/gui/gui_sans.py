@@ -1,9 +1,12 @@
+import silx.io.nxdata
+
 from pygdatax.gui import DataView
 from silx.gui import qt
 from pygdatax.icons import getQIcon
 from pygdatax.gui import NexusTreeWidget, DataView, CommandTreatmentWidget, FunctionListWidget
 import os
 from pygdatax.instruments import sans
+import shutil
 
 
 class DataFileBrowserWidget(qt.QWidget):
@@ -33,8 +36,6 @@ class DataFileBrowserWidget(qt.QWidget):
         else:
             model.setRootPath("")
             self.fileListView.setRootIndex(model.index(""))
-        # self.fileListView.setContextMenuPolicy(qt.Qt.CustomContextMenu)
-        # self.fileListView.customContextMenuRequested.connect(self.on_context_menu)
 
         # filter combobox
         self.filterComboBox = qt.QComboBox()
@@ -58,7 +59,6 @@ class DataFileBrowserWidget(qt.QWidget):
         self.filterComboBox.currentIndexChanged.connect(self.on_change_filter)
         self.fileListView.selectionModel().selectionChanged.connect(self.on_selection_changed)
         self.fileListView.doubleClicked.connect(self.on_double_click)
-        # TODO : connect refresh button
 
     def on_change_filter(self, index):
         filter = self.filterComboBox.itemText(index)
@@ -112,31 +112,90 @@ class DataFileBrowserWidget(qt.QWidget):
         print(model.isDir(index))
 
     def on_context_menu(self,event):
-        pass
-        # print('context')
-        # menu = qt.QMenu()
-        # emptyCellAction = qt.QAction(getQIcon('empty_cell.ico'), 'empty cell')
-        # emptyCellAction.triggered.connect(self._set_empty_cell)
-        # darkAction = qt.QAction(getQIcon('dark.ico'), 'dark')
-        # darkAction.triggered.connect(self._set_dark)
-        # emptyBeamAction = qt.QAction(getQIcon('beam.ico'), 'empty beam')
-        # emptyBeamAction.triggered.connect(self._set_empty_beam)
-        # # trashAction = qt.QAction(getQIcon('cross.ico'), 'trash')
-        # # trashAction.triggered.connect(self._set_trash)
-        # sampleAction = qt.QAction('sample')
-        # sampleAction.triggered.connect(self._set_sample)
-        # maskAction = qt.QAction(getQIcon('mask.ico'), 'mask')
-        # maskAction.triggered.connect(self._set_mask)
-        # # build menu
-        # menu.addAction(darkAction)
-        # menu.addAction(emptyCellAction)
-        # menu.addAction(emptyBeamAction)
-        # # menu.addAction(trashAction)
-        # menu.addAction(sampleAction)
-        # menu.addAction(maskAction)
-        # action = menu.exec_(self.mapToGlobal(event))
+        menu = qt.QMenu()
+        # concatenat 1D file
+        concatAction = qt.QAction(getQIcon('concat.ico'), 'concat')
+        concatAction.triggered.connect(self._concat)
+        # convert to txt file
+        convertAction = qt.QAction(getQIcon('nxs2text.ico'), 'convert to .txt')
+        # convertAction.triggered.connect(self._convert2txt)
+        # copy file path to clipboard
+        # getPathAction = qt.QAction(getQIcon('clipboard.ico'), 'copy file path')
+        # getPathAction.triggered.connect(self._copyPath2clipboard)
+        # duplicate file within the same folder
+        duplicateAction = qt.QAction(getQIcon('duplicate-file.png'), 'duplicate file')
+        duplicateAction.triggered.connect(self._duplicateFiles)
+        # delete files
+        removeFileAction = qt.QAction(getQIcon('trash.png'), 'delete file')
+        removeFileAction.triggered.connect(self._deleteFiles)
+        # rename file
+        renameFileAction = qt.QAction('rename file')
+        renameFileAction.triggered.connect(self._renameFile)
 
-#
+        menu.addAction(concatAction)
+        menu.addAction(convertAction)
+        # menu.addAction(getPathAction)
+        menu.addAction(duplicateAction)
+        menu.addAction(removeFileAction)
+        menu.addAction(renameFileAction)
+        action = menu.exec_(self.mapToGlobal(event))
+
+    def _concat(self):
+        concat_file, _ = qt.QFileDialog.getSaveFileName(self, "Save concatenated file", os.getcwd(), "All (*.*); Nexus (*.nxs)", options=qt.QFileDialog.DontUseNativeDialog)
+        files = self.get_selected_files()
+        if len(files) > 1:
+                sans.concat(concat_file, *files)
+
+    def _duplicateFiles(self):
+        fileList = self.get_selected_files()
+        for file in fileList:
+            path, ext = os.path.splitext(file)
+            path += '_0'
+            shutil.copyfile(file, path + ext)
+        self.filesSelectedChanged.emit(fileList)
+
+    def _deleteFiles(self):
+        fileList = self.get_selected_files()
+        msg = qt.QMessageBox()
+        msg.setIcon(qt.QMessageBox.Warning)
+        msg.setText("Are you sure you want to delete these files ?")
+        msg.setInformativeText('The deleted files cannot be retrieved')
+        msg.setWindowTitle("warning")
+        msg.setStandardButtons(qt.QMessageBox.Yes | qt.QMessageBox.No)
+        ans = msg.exec_()
+        if ans == qt.QMessageBox.No:
+            return
+        self.fileListView.clearSelection()
+        # clear model before using the filess
+        for file in fileList:
+            os.remove(file)
+
+    def _renameFile(self):
+        fileList = self.get_selected_files()
+        if len(fileList) > 0:
+            file = fileList[0]
+        else:
+            return
+        self.fileListView.clearSelection()
+        basename = os.path.basename(file)
+        dir = os.path.dirname(file)
+        name, done = qt.QInputDialog.getText(self, 'Rename file', 'new file name:', qt.QLineEdit.Normal, basename)
+        new_file = os.path.join(dir, name)
+        if os.path.exists(new_file):
+            # warning dialog
+            msg = qt.QMessageBox()
+            msg.setIcon(qt.QMessageBox.Warning)
+            msg.setText("Filename already exists do you want to ovewrite it ?")
+            msg.setWindowTitle("warning")
+            msg.setStandardButtons(qt.QMessageBox.Yes | qt.QMessageBox.No)
+            ans = msg.exec_()
+            if ans == qt.QMessageBox.No:
+                return
+            else:
+                os.rename(file, new_file)
+        else:
+            os.rename(file, new_file)
+
 
 class SansMainWindow(qt.QMainWindow):
     
@@ -170,14 +229,24 @@ class SansMainWindow(qt.QMainWindow):
         # self.addDockWidget(qt.Qt.RightDockWidgetArea, self.treatmentDock)
         self.treatmentDock.show()
 
+        # menubar
+        self.build_menu()
+
 
         centralWidget = qt.QWidget()
+        leftWidget = qt.QWidget()
+        splitter = qt.QSplitter(qt.Qt.Horizontal)
         hlayout = qt.QHBoxLayout()
         vlayout = qt.QVBoxLayout()
         vlayout.addWidget(self.fileBrowser)
         vlayout.addWidget(self.nexusTree)
-        hlayout.addLayout(vlayout)
-        hlayout.addWidget(self.plotWindow)
+        leftWidget.setLayout(vlayout)
+        splitter.addWidget(leftWidget)
+        splitter.addWidget(self.plotWindow)
+        splitter.setStretchFactor(1,1)
+        hlayout.addWidget(splitter)
+
+        # hlayout.addWidget(self.plotWindow)
         centralWidget.setLayout(hlayout)
         self.setCentralWidget(centralWidget)
 
@@ -188,13 +257,46 @@ class SansMainWindow(qt.QMainWindow):
         self.editor.runClicked.connect(self.run_function)
         self.functionListWidget.runFunction.connect(self.run_function)
         self.functionListWidget.stackFunction.connect(self.stack_fucntion)
+        self.nexusTree.operationPerformed.connect(self.on_tree_operation)
+
+        # context menu for data file handling
+        self.fileBrowser.fileListView.setContextMenuPolicy(qt.Qt.CustomContextMenu)
+        self.fileBrowser.fileListView.customContextMenuRequested.connect(self.onContext)
+
+    def build_menu(self):
+        menubar = self.menuBar()
+        file_menu = menubar.addMenu('File')
+        tools_menu = menubar.addMenu('Tools')
+        help_menu = menubar.addMenu('Help')
+
+        file_menu.addAction('Exit', self.destroy)
+        convert2nxsAction = qt.QAction('Convert selected files in NXsas files')
+        convert2nxsAction.triggered.connect(self.convert2nxsas)
+        tools_menu.addAction(tools_menu)
+
+
+    def convertnxsas(self):
+        fileList = self.fileBrowser.get_selected_files()
+        for file in fileList:
+            if not file.endswith('.nxs'):
+                if os.path.exists(file.split('.')[0] + '.nxs'):
+                    print("NXsas file %s already exist" % file)
+                else:
+                    sans.convert2nxsas()
+
     def on_fileChanged(self, fileList):
         nexusList = [file for file in fileList if file.endswith('.nxs')]
         self.nexusTree.load_files(fileList)
-        self.plotWindow.displayNxs(fileList)
+        self.plotWindow.displayNxs(nexusList)
 
     def on_nxtree_clicked(self, nodes):
+
         self.plotWindow.displayNxTree(nodes)
+
+    def on_tree_operation(self):
+        selectedFiles = self.fileBrowser.get_selected_files()
+        model = self.nexusTree.treeview.findHdf5TreeModel()
+        self.fileBrowser.filesSelectedChanged.emit(selectedFiles)
 
     def run_function(self, cmdList):
         qt.QApplication.setOverrideCursor(qt.Qt.WaitCursor)
@@ -220,9 +322,15 @@ class SansMainWindow(qt.QMainWindow):
     def stack_fucntion(self, cmd):
         self.editor.stack_command(cmd)
 
+    def onContext(self, event):
+        selectedFiles = self.fileBrowser.get_selected_files()
+        treemodel = self.nexusTree.treeview.findHdf5TreeModel()
+        treemodel.clear()
+        self.fileBrowser.on_context_menu(event)
 
 if __name__ == '__main__':
     import sys
+    os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
     app = qt.QApplication([])
     # window = DataFileBrowserWidget()
     window = SansMainWindow()

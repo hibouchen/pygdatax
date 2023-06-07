@@ -35,7 +35,7 @@ class TestSansOneTreatment(unittest.TestCase):
         self.norm_file = ['norm_GQ.nxs', 'norm_MQ.nxs', 'norm_GQ.nxs']
         self.sub_file = ['sous_GQ.nxs', 'sous_MQ.nxs', 'sous_PQ.nxs']
 
-    def test_a_paxy2nxsas(self):
+    def test_a_sansOne2nxsas(self):
         for file in os.listdir(self.directory):
             if file.endswith('.nxs'):
                 os.remove(os.path.join(self.directory, file))
@@ -165,27 +165,28 @@ class TestSansOneTreatment(unittest.TestCase):
             for i in range(len(self.sample[key])):
                 sans.normalization_factor(os.path.join(self.directory, self.prefix + self.sample[key][i][0]+'.nxs'),
                                           factor=norm_factor[i])
+    def test_h_cuts(self):
+        xmin = [0.1, 0.012, 0.0]
+        xmax = [0.5, 0.15, 0.02]
+        for key in self.sample:
+            for i in range(len(self.sample[key])):
+                scat_file = os.path.join(self.directory, self.prefix +  self.sample[key][i][0] + '.nxs')
+                sans.cut(scat_file,xmin=xmin[i], xmax=xmax[i], detector_number=0)
+
+    def test_i_concat(self):
+        for key in self.sample:
+            fileList = []
+            for i in range(len(self.sample[key])):
+                scat_file = os.path.join(self.directory, self.prefix + self.sample[key][i][0] + '.nxs')
+                fileList.append(scat_file)
+            output_file = os.path.join(self.directory, key + '_concat.nxs')
+            sans.concat(output_file, *fileList)
 
     def test_red_table(self):
         os.chdir(self.directory)
         sans.treat_table('redAuto_table.xlsx', prefix=self.prefix)
-    # def test_h_cuts(self):
-    #     xmin = [0.002, 0.015, 0.03, 0.1]
-    #     xmax = [0.017, 0.04, 0.08 , 0.4]
-    #     for key in self.sample:
-    #         for i in range(len(self.sample[key])):
-    #             scat_file = os.path.join(self.directory, self.sample[key][i][0] + '.nxs')
-    #             sans.cut(scat_file,xmin=xmin[i], xmax=xmax[i], detector_number=0)
-    #
-    #
-    # def test_i_concat(self):
-    #     for key in self.sample:
-    #         fileList = []
-    #         for i in range(len(self.sample[key])):
-    #             scat_file = os.path.join(self.directory, self.sample[key][i][0] + '.nxs')
-    #             fileList.append(scat_file)
-    #         output_file = os.path.join(self.directory, key + '_concat.nxs')
-    #         sans.concat(output_file, *fileList)
+
+
 
 if __name__ == '__main__':
     unittest.TestLoader.sortTestMethodsUsing = None

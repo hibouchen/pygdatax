@@ -836,7 +836,10 @@ class NexusTreeWidget(qt.QWidget):
         model = self.treeview.findHdf5TreeModel()
         model.clear()
         for file in files:
-            model.insertFile(file, row=-1)
+            try:
+                model.insertFile(file, row=-1)
+            except OSError:
+                pass
         self.treeview.expandToDepth(0)
 
     def clear_last(self):
@@ -1468,7 +1471,7 @@ class DataView(PlotWindow):
                     self.setGraphYLabel(ylabel)
                     self.setKeepDataAspectRatio(False)
                 elif nxd.is_image:
-                    if nxd.axes_names == [None, None]:
+                    if None in nxd.axes_names:
                         origin = (0., 0.)
                         scale = (1., 1.)
                         xlabel = 'x [pixel]'
