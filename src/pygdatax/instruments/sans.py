@@ -744,8 +744,8 @@ def treat_table(excelfile, prefix='', extension='.hdf'):
         sub_file = ws.cell(5,i+1).value
         norm_file = ws.cell(6, i+1).value
         for j in range(8,ws.max_row):
-            sample_name = ws['K'][j].value
-            thickness = ws['J'][j].value
+            sample_name = ws.cell(j,10).value
+            thickness = ws.cell(j,11).value
             if not thickness:
                 thickness = 1
             ws.cell(j, i + 2).value = None
