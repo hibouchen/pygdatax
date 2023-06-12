@@ -122,6 +122,9 @@ class SpectraTableModel(qt.QAbstractTableModel):
     def get_directory(self):
         return self._directory
 
+    def set_extension(self, extension):
+        self._extension = extension
+
 
 class SpectraTableView(qt.QTableView):
     show_data_clicked = qt.pyqtSignal(str)
@@ -164,8 +167,18 @@ class SpectraTableView(qt.QTableView):
         index = self.currentIndex()
         data = model.data(index, role = qt.Qt.DisplayRole)
         directory = model._directory
+        file = os.path.join(directory, data)
         if data:
-            self.show_data_clicked.emit(os.path.join(directory, data))
+            self.show_data_clicked.emit(file)
+        # TODO: add view with n detectors once this widget will be available
+        w = DataView()
+        w.show()
+        if file.endswith('.nxs'):
+            w.displayNxs([file])
+        else:
+            temp_file = cansas.convert2nxsas(file, temporary=True)
+            w.displayNxs([temp_file])
+
 
 class ReductionTableView(SpectraTableView):
 
@@ -302,6 +315,7 @@ class ReductionPackageWidget(qt.QWidget):
 
     def __init__(self, parent=None, nDet=1, directory=None, extension=None):
         super(ReductionPackageWidget, self).__init__(parent=parent)
+        self.setWindowTitle("data treatment package")
         self.parameterTabWidget = ReductionParametersTabWidget(nDet=nDet)
         self.table = ReductionTableView(directory=None, extension=extension)
         self.directoryBrowser = DirectoryBrowserWidget(label='data directory:', parent=self)
@@ -313,6 +327,7 @@ class ReductionPackageWidget(qt.QWidget):
         self.roiHeightLineEdit = qt.QLineEdit("10")
         self.roiHeightLineEdit.setValidator(qt.QDoubleValidator())
         # compute transmission button
+        self.computeTrButton = qt.QPushButton("compute transmission")
         self.makePackageButton = qt.QPushButton("make reduction package")
         # self.packageFileLineEdit = qt.QLineEdit(parent=self)
         # self.saveButton = qt.QPushButton('Save', parent=self)
@@ -340,6 +355,7 @@ class ReductionPackageWidget(qt.QWidget):
         hlayout.addWidget(self.roiHeightLineEdit)
         hlayout.addStretch(1)
         layout.addLayout(hlayout)
+        layout.addWidget(self.computeTrButton)
         layout.addWidget(self.table)
         layout.addWidget(self.makePackageButton)
         # filename of the package to be saved
@@ -355,12 +371,11 @@ class ReductionPackageWidget(qt.QWidget):
         self.setLayout(layout)
 
         # connect signals
-        # self.quitButton.clicked.connect(self.on_quit)
-        # self.saveButton.clicked.connect(self.on_save)
         self.directoryBrowser.directoryChanged.connect(self.on_directoryChanged)
         self.table.show_data_clicked.connect(self.on_showData)
         self.makePackageButton.clicked.connect(self.on_makePackage)
         self.detNumberSpinBox.valueChanged.connect(self.on_nDetChanged)
+        self.computeTrButton.clicked.connect(self.on_compute_transmission)
         # init directory
         if directory and os.path.isdir(directory):
             self.directoryBrowser.set_directory(directory)
@@ -375,6 +390,7 @@ class ReductionPackageWidget(qt.QWidget):
     def on_makePackage(self):
         files = self.table.get_files()
         params = self.parameterTabWidget.get_parameters()
+        model = self.table.model()
         x0 = params["x0"]
         y0 = params["y0"]
         tList = len(files)*[None]
@@ -400,6 +416,7 @@ class ReductionPackageWidget(qt.QWidget):
                     sans.set_beam_center(files[key][0], x0=x0[j], y0=y0[j], detector_number=j)
                 tList[i] = sans.set_transmission(files[key][0], trans_file=files[key][1],
                                                  direct_beam_file=files[key][2], roi=roi)
+                model.setData(model.index(i, 3), round(tList[i], 4))
         packagepath, _ = qt.QFileDialog.getSaveFileName(self, "Save reduction package", self.directoryBrowser.directory, "All (*.*) ;; Nexus (*.nxs)", options=qt.QFileDialog.DontUseNativeDialog)
         if packagepath:
         # packagepath = os.path.join(self.table.model().get_directory(),'lot0.nxs')
@@ -426,6 +443,7 @@ class ReductionPackageWidget(qt.QWidget):
         x0 = params["x0"]
         y0 = params["y0"]
         tList = len(files) * [None]
+        model = self.table.model()
         try:
             roi_width = float(self.roiWidthLineEdit.text())
             roi_heigth = float(self.roiHeightLineEdit.text())
@@ -449,6 +467,7 @@ class ReductionPackageWidget(qt.QWidget):
                     sans.set_beam_center(files[key][0], x0=x0[j], y0=y0[j], detector_number=j)
                 tList[i] = sans.set_transmission(files[key][0], trans_file=files[key][1],
                                                  direct_beam_file=files[key][2], roi=roi)
+                model.setData(model.index(i,3), round(tList[i],4))
 
 
     def on_quit(self):
