@@ -180,6 +180,8 @@ class DataFileBrowserWidget(qt.QWidget):
         basename = os.path.basename(file)
         dir = os.path.dirname(file)
         name, done = qt.QInputDialog.getText(self, 'Rename file', 'new file name:', qt.QLineEdit.Normal, basename)
+        if not done:
+            return
         new_file = os.path.join(dir, name)
         if os.path.exists(new_file):
             # warning dialog
