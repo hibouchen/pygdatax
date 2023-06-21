@@ -159,6 +159,9 @@ def build_nexus_from_edf(filename):
     wvl = float(header['WaveLength']) * 1e10
     sizeX = float(header['s1hr']) + float(header['s1hl'])
     sizeY = float(header['s1bot']) + float(header['s1top'])
+    flux = float(header['pilai1'])
+    if flux==0:
+        flux = 1
     source = nx.NXsource(description='genix3D', radiation='x-ray',
                          incident_wavelength=nx.NXfield(wvl, attrs={'units': 'angstrom'}),
                          incident_wavelength_spread=0,
@@ -170,10 +173,12 @@ def build_nexus_from_edf(filename):
     entry.instrument.insert(aperture)
     entry.instrument.insert(collimator)
     entry.instrument.insert(source)
-
+    tr = float(header['pilroi1'])
+    if tr == 0:
+        tr = 1
     sample = nx.NXsample(sample_name=header['Comment'],
                          thickness=nx.NXfield(1.0, attrs={'units': 'mm'}),
-                         transmission=float(header['pilroi1']),
+                         transmission=tr,
                          x_position=nx.NXfield(float(header['x']), attrs={'units': 'mm'}),
                          y_position=nx.NXfield(float(header['z']), attrs={'units': 'mm'}),
                          om=nx.NXfield(float(header['om']), attrs={'units': 'deg'}),
