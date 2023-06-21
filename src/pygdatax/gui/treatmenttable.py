@@ -179,6 +179,25 @@ class SpectraTableView(qt.QTableView):
             temp_file = cansas.convert2nxsas(file, temporary=True)
             w.displayNxs([temp_file])
 
+    def get_files(self):
+        """
+        :return: files
+        """
+        model = self.model()
+        directory = model.get_directory()
+        ans = {}
+        keyList =['dark_file', 'empty_cell_file', 'empty_beam_file', 'water_file']
+        for i, key in enumerate(keyList):
+            ans[key] = []
+            for j in range(3):
+                index = model.index(i,j)
+                text = model.data(index,role=0)
+                if text:
+                    ans[key].append(os.path.join(directory,text))
+                else:
+                    ans[key].append(None)
+        return ans
+
 
 class ReductionTableView(SpectraTableView):
 

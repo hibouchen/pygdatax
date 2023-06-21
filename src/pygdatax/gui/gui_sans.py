@@ -4,6 +4,7 @@ from pygdatax.gui import DataView
 from silx.gui import qt
 from pygdatax.icons import getQIcon
 from pygdatax.gui import NexusTreeWidget, DataView, CommandTreatmentWidget, FunctionListWidget
+from pygdatax.gui.treatmenttable import ReductionPackageWidget
 import os
 from pygdatax.instruments import sans
 import shutil
@@ -140,6 +141,11 @@ class DataFileBrowserWidget(qt.QWidget):
         menu.addAction(renameFileAction)
         action = menu.exec_(self.mapToGlobal(event))
 
+    def get_directory(self):
+        model = self.fileListView.model()
+        path = model.rootPath()
+        return path
+
     def _concat(self):
         concat_file, _ = qt.QFileDialog.getSaveFileName(self, "Save concatenated file", os.getcwd(), "All (*.*); Nexus (*.nxs)", options=qt.QFileDialog.DontUseNativeDialog)
         files = self.get_selected_files()
@@ -200,7 +206,7 @@ class DataFileBrowserWidget(qt.QWidget):
 
 
 class SansMainWindow(qt.QMainWindow):
-    
+    packageWindow = None
     def __init__(self):
         super().__init__()
         self.fileBrowser = DataFileBrowserWidget()
@@ -272,10 +278,35 @@ class SansMainWindow(qt.QMainWindow):
         help_menu = menubar.addMenu('Help')
 
         file_menu.addAction('Exit', self.destroy)
-        convert2nxsAction = qt.QAction('Convert selected files in NXsas files')
+
+        convert2nxsAction = qt.QAction('Convert selected files in NXsas files', parent=self)
         convert2nxsAction.triggered.connect(self.convert2nxsas)
         tools_menu.addAction(convert2nxsAction)
 
+        makePackageAction = qt.QAction("Make reduction package", parent=self)
+        makePackageAction.triggered.connect(self.on_make_package)
+        tools_menu.addAction(makePackageAction)
+
+        tableTreatment = qt.QAction("Treat data table", parent=self)
+        tableTreatment.triggered.connect(self.on_treat_table)
+        tools_menu.addAction(tableTreatment)
+
+
+    def on_make_package(self):
+        directory = self.fileBrowser.get_directory()
+        print(directory)
+        if self.packageWindow is None:
+            self.packageWindow = ReductionPackageWidget(nDet=1, directory=directory, extension='')
+        self.packageWindow.show()
+
+    def on_treat_table(self):
+        # TODO : finish this and it shall be the first version !!!!!
+        file, filter = qt.QFileDialog.getOpenFileName(self, caption="open data",
+                                                      directory=self.fileBrowser.get_directory(),
+                                                      filter="table (*.xlsx | *.ods);; All (*.*)",
+                                                      options=qt.QFileDialog.DontUseNativeDialog)
+        if file:
+            sans.treat_table(file, prefix='', extension='')
 
     def convert2nxsas(self):
         fileList = self.fileBrowser.get_selected_files()

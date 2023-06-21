@@ -757,10 +757,10 @@ def treat_table(excelfile, prefix='', extension='.hdf'):
                 try:
                     convert2nxsas(scatt_file)
                     scatt_file = scatt_file.split('.')[0] + '.nxs'
-                    root = nx.nxload(scatt_file, mode='rw')
-                    # TODO: remove manual wavelength setting
-                    root.entry0.instrument.source.incident_wavelength.nxdata = 5
-                    root.close()
+                    # manual setting of xwavelength for sansone
+                    # root = nx.nxload(scatt_file, mode='rw')
+                    # root.entry0.instrument.source.incident_wavelength.nxdata = 5
+                    # root.close()
                 except nx.NeXusError:
                     status = 'not ok'
                     warnings.warn('datafile %s could not be converted to NXsas' % scatt_file)
@@ -772,10 +772,10 @@ def treat_table(excelfile, prefix='', extension='.hdf'):
                 try:
                     convert2nxsas(os.path.join(trans_file))
                     trans_file = trans_file.split('.')[0] + '.nxs'
-                    # TODO: remove manual wavelength setting
-                    root = nx.nxload(trans_file, mode='rw')
-                    root.entry0.instrument.source.incident_wavelength.nxdata = 5
-                    root.close()
+                    # manual setting of xwavelength for sansone
+                    # root = nx.nxload(trans_file, mode='rw')
+                    # root.entry0.instrument.source.incident_wavelength.nxdata = 5
+                    # root.close()
                 except nx.NeXusError:
                     warnings.warn('datafile %s could not be converted to NXsas' % trans_file)
                     status = 'not ok'
