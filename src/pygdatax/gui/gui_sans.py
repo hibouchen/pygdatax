@@ -271,13 +271,32 @@ class SansMainWindow(qt.QMainWindow):
         self.fileBrowser.fileListView.setContextMenuPolicy(qt.Qt.CustomContextMenu)
         self.fileBrowser.fileListView.customContextMenuRequested.connect(self.onContext)
 
+
     def build_menu(self):
         menubar = self.menuBar()
-        file_menu = menubar.addMenu('File')
-        tools_menu = menubar.addMenu('Tools')
-        help_menu = menubar.addMenu('Help')
+        file_menu = menubar.addMenu('&File')
+        instrument_menu = menubar.addMenu('&Instrument')
+        tools_menu = menubar.addMenu('&Tools')
+        help_menu = menubar.addMenu('&Help')
 
-        file_menu.addAction('Exit', self.destroy)
+        file_menu.addAction('&Exit', self.destroy)
+
+        group = qt.QActionGroup(instrument_menu)
+        xeussAction = qt.QAction("Xeuss 2.0", parent=self)
+        xeussAction.setCheckable(True)
+
+        sansoneAction = qt.QAction("SANSI", parent=self)
+        sansoneAction.setCheckable(True)
+
+        paxyAction = qt.QAction("SANSI", parent=self)
+        sansoneAction.setCheckable(True)
+
+        instrument_menu.addAction(xeussAction)
+        instrument_menu.addAction(sansoneAction)
+        group.addAction(xeussAction)
+
+
+        group.setExclusive(True)
 
         convert2nxsAction = qt.QAction('Convert selected files in NXsas files', parent=self)
         convert2nxsAction.triggered.connect(self.convert2nxsas)
@@ -315,7 +334,7 @@ class SansMainWindow(qt.QMainWindow):
                 if os.path.exists(file.split('.')[0] + '.nxs'):
                     print("NXsas file %s already exist" % file)
                 else:
-                    sans.convert2nxsas()
+                    sans.convert2nxsas(file)
 
     def on_fileChanged(self, fileList):
         nexusList = [file for file in fileList if file.endswith('.nxs')]
@@ -360,6 +379,7 @@ class SansMainWindow(qt.QMainWindow):
         treemodel = self.nexusTree.treeview.findHdf5TreeModel()
         treemodel.clear()
         self.fileBrowser.on_context_menu(event)
+
 
 if __name__ == '__main__':
     import sys

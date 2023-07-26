@@ -1,4 +1,6 @@
+import silx.gui.widgets.TableWidget
 from silx.gui import qt
+from silx.gui.widgets.TableWidget import CopySelectedCellsAction, PasteCellsAction, TableView
 import os
 from pygdatax.gui import FileBrowserWidget, DirectoryBrowserWidget, DataView
 from pygdatax.instruments import sans
@@ -72,6 +74,7 @@ class SpectraTableModel(qt.QAbstractTableModel):
                     return str(value)
 
     def setData(self, index: qt.QModelIndex, value: typing.Any, role= qt.Qt.EditRole) -> bool:
+        print(value)
         if role ==qt. Qt.EditRole:
             col = index.column()
             if col == 3:
@@ -126,12 +129,12 @@ class SpectraTableModel(qt.QAbstractTableModel):
         self._extension = extension
 
 
-class SpectraTableView(qt.QTableView):
+class SpectraTableView(TableView):
     show_data_clicked = qt.pyqtSignal(str)
-    def __init__(self, directory=None, extension=None):
-        super().__init__()
-        self.setContextMenuPolicy(qt.Qt.ActionsContextMenu)
-        self.setModel(SpectraTableModel(directory=directory, vertical_header=None, extension=extension))
+    def __init__(self, directory=None, extension=None, vertical_header = None):
+        super().__init__(paste=True, cut=True)
+        # self.setContextMenuPolicy(qt.Qt.ActionsContextMenu)
+        self.setModel(SpectraTableModel(directory=directory, vertical_header=vertical_header, extension=extension))
         self.setItemDelegate(SpectraItemDelegate(parent=self, directory=directory, extension=extension))
         # add actions
         browseAction = qt.QAction(self)
@@ -142,6 +145,10 @@ class SpectraTableView(qt.QTableView):
         showAction.triggered.connect(self.on_show_data)
         self.addAction(browseAction)
         self.addAction(showAction)
+        # self.addAction(CopySelectedCellsAction(self))
+        # self.addAction(PasteCellsAction(self))
+
+
 
     def set_directory(self, path):
         if os.path.exists(path) and os.path.isdir(path):
@@ -199,12 +206,10 @@ class SpectraTableView(qt.QTableView):
         return ans
 
 
-class ReductionTableView(SpectraTableView):
+class StandardsTableView(SpectraTableView):
 
     def __init__(self, directory=None, extension=None):
-        super().__init__(directory=directory, extension=extension)
-        model = SpectraTableModel(directory=directory, vertical_header=['dark', 'empty_cell', 'empty_beam' , 'water'])
-        self.setModel(model)
+        super().__init__(directory=directory, extension=extension, vertical_header=['dark', 'empty_cell', 'empty_beam' , 'water'])
 
     def get_files(self):
         """
@@ -336,7 +341,7 @@ class ReductionPackageWidget(qt.QWidget):
         super(ReductionPackageWidget, self).__init__(parent=parent)
         self.setWindowTitle("data treatment package")
         self.parameterTabWidget = ReductionParametersTabWidget(nDet=nDet)
-        self.table = ReductionTableView(directory=None, extension=extension)
+        self.table = StandardsTableView(directory=None, extension=extension)
         self.directoryBrowser = DirectoryBrowserWidget(label='data directory:', parent=self)
         # self.directoryButton = qt.QPushButton(parent=self)
         # self.directoryButton.setIcon(getQIcon('directory.ico'))
@@ -493,6 +498,37 @@ class ReductionPackageWidget(qt.QWidget):
         self.close()
 
 
+class ReductionTableWidget(qt.QWidget):
+
+    def __init__(self, directory=None, extension=None, parent=None):
+        super().__init__(parent=parent)
+        self.spectraTable = SpectraTableView(directory=directory, extension=extension, vertical_header=20*[""])
+        self.sampleNameTable = qt.QTableWidget()
+        # self.sampleNameTable.verticalHeader().setVisible(False)
+        self.sampleNameTable.setRowCount(20)
+        self.sampleNameTable.setColumnCount(1)
+        header = self.sampleNameTable.horizontalHeader()
+        header.setSectionResizeMode(0, qt.QHeaderView.Stretch)
+        layout = qt.QHBoxLayout()
+        layout.addWidget(self.spectraTable)
+        layout.addWidget(self.sampleNameTable)
+        layout.addStretch(0)
+        self.setLayout(layout)
+        # synchronized scrolling
+        self.sliderBar1 = self.spectraTable.verticalScrollBar()
+        self.sliderBar2 = self.sampleNameTable.verticalScrollBar()
+        # self.sliderBar1.actionTriggered.connect(self.sync_scroll1)
+        self.sliderBar1.valueChanged.connect(self.sync_scroll1)
+        self.sliderBar2.valueChanged.connect(self.sync_scroll2)
+
+    def sync_scroll1(self):
+        value1 = self.sliderBar1.value()
+        self.sliderBar2.setValue(value1)
+
+    def sync_scroll2(self):
+        value2 = self.sliderBar2.value()
+        self.sliderBar1.setValue(value2)
+
 if __name__ == '__main__':
     import sys
 
@@ -527,12 +563,9 @@ if __name__ == '__main__':
     index = model.index(1, 2)
     model.setData(index, standards['FD'][0] + '.32')
 
+
+    # w = ReductionTableWidget(directory=folder)
     w.show()
     result = app.exec_()
     app.deleteLater()
     sys.exit(result)
-    # dark_file: str = None, empty_cell_file: str = None, empty_beam_file: str = None,
-    #                            water_file: str = None,
-    #                            mask_files: Union[str, list]= None,
-    #                            x0: Union[float, list] = None,
-    #                            y0
