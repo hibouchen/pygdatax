@@ -173,7 +173,7 @@ def edf2nxsas(filename):
     det.data = nx.NXfield(fileObj.data)
     det.description = "Pilatus 1M"
     # instrument/monitor
-    moni = root.entry0.instrument.monitor
+    moni = root.entry0.monitor
     moni.mode = 'timer'
     moni.count_time.nxdata = float(header['count_time'])
     # Since there is no monitor on the xeuss, we take the measurement of the flux (transEmpty_beam) and multiply it by
