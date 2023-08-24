@@ -74,7 +74,6 @@ class SpectraTableModel(qt.QAbstractTableModel):
                     return str(value)
 
     def setData(self, index: qt.QModelIndex, value: typing.Any, role= qt.Qt.EditRole) -> bool:
-        print(value)
         if role ==qt. Qt.EditRole:
             col = index.column()
             if col == 3:
@@ -160,7 +159,12 @@ class SpectraTableView(TableView):
 
     def browse_data(self):
         index = self.currentIndex()
-        file, filter = qt.QFileDialog.getOpenFileName(self, caption="open data", directory=self.model()._directory, filter="Nexus File (*.nxs);; All (*.*)", options=qt.QFileDialog.DontUseNativeDialog)
+        ext  =self.model()._extension
+        filter = "All (*.*);;" + "%s files (*%s)" % (ext,ext) +";;Nexus File (*.nxs)"
+        file, filter = qt.QFileDialog.getOpenFileName(self, caption="open data",
+                                                      directory=self.model()._directory,
+                                                      filter=filter,
+                                                      options=qt.QFileDialog.DontUseNativeDialog)
         # if self.directory:
         #     dialog.setDirectory(self.directory)
         if file:
@@ -183,7 +187,8 @@ class SpectraTableView(TableView):
         if file.endswith('.nxs'):
             w.displayNxs([file])
         else:
-            temp_file = cansas.convert2nxsas(file, temporary=True)
+            settings = qt.QSettings("instrument_config.ini", qt.QSettings.IniFormat)
+            temp_file = cansas.convert2nxsas(file, settings.value("DEFAULT/instrument"), temporary=True)
             w.displayNxs([temp_file])
 
     def get_files(self):
@@ -331,15 +336,22 @@ class ReductionParametersTabWidget(qt.QTabWidget):
             d_all['y0'].append(d['y0'])
             d_all['mask_files'].append(d['mask_file'])
             d_all['distances'].append(d['distance'])
-        print(d_all)
         return d_all
 
 
 class ReductionPackageWidget(qt.QWidget):
 
-    def __init__(self, parent=None, nDet=1, directory=None, extension=None):
+    def __init__(self, parent=None, directory=None, instrument=None):
         super(ReductionPackageWidget, self).__init__(parent=parent)
-        self.setWindowTitle("data treatment package")
+        self.settings = qt.QSettings("instrument_config.ini", qt.QSettings.IniFormat)
+        if instrument:
+            if instrument not in self.settings.childGroups():
+                raise ValueError("The instrument %s is not supported" % instrument)
+        else:
+            instrument = self.settings.value('DEFAULT/instrument')
+        nDet = int(self.settings.value(instrument+'/nDet'))
+        extension = self.settings.value(instrument+'/file_extension')
+        self.setWindowTitle("data treatment package "+ instrument)
         self.parameterTabWidget = ReductionParametersTabWidget(nDet=nDet)
         self.table = StandardsTableView(directory=None, extension=extension)
         self.directoryBrowser = DirectoryBrowserWidget(label='data directory:', parent=self)
@@ -359,17 +371,9 @@ class ReductionPackageWidget(qt.QWidget):
         # layout
         layout = qt.QVBoxLayout()
         layout.addWidget(self.directoryBrowser)
-        # detector number
-        self.detNumberSpinBox = qt.QSpinBox()
-        self.detNumberSpinBox.setMinimum(1)
-        self.detNumberSpinBox.setValue(nDet)
-        detlayout = qt.QHBoxLayout()
-        detlayout.addStretch(1)
-        detlayout.addWidget(qt.QLabel('detector number:'))
-        detlayout.addWidget(self.detNumberSpinBox)
-        detlayout.addStretch(1)
-        layout.addLayout(detlayout)
         layout.addWidget(self.parameterTabWidget)
+
+
         #roi
         hlayout = qt.QHBoxLayout()
         hlayout.addStretch(1)
@@ -398,7 +402,6 @@ class ReductionPackageWidget(qt.QWidget):
         self.directoryBrowser.directoryChanged.connect(self.on_directoryChanged)
         self.table.show_data_clicked.connect(self.on_showData)
         self.makePackageButton.clicked.connect(self.on_makePackage)
-        self.detNumberSpinBox.valueChanged.connect(self.on_nDetChanged)
         self.computeTrButton.clicked.connect(self.on_compute_transmission)
         # init directory
         if directory and os.path.isdir(directory):
@@ -507,6 +510,8 @@ class ReductionTableWidget(qt.QWidget):
         # self.sampleNameTable.verticalHeader().setVisible(False)
         self.sampleNameTable.setRowCount(20)
         self.sampleNameTable.setColumnCount(1)
+        self.sampleNameTable.setHorizontalHeaderLabels(["name"])
+        self.sampleNameTable.verticalHeader().hide()
         header = self.sampleNameTable.horizontalHeader()
         header.setSectionResizeMode(0, qt.QHeaderView.Stretch)
         layout = qt.QHBoxLayout()
@@ -547,7 +552,9 @@ if __name__ == '__main__':
     sub_file = ['sous_TPQ.nxs', 'sous_PQ.nxs', 'sous_MQ.nxs', 'sous_GQ.nxs']
     app = qt.QApplication([])
     folder = "/home/achennev/python/pygdatax/example_data/PAXY"
-    w = ReductionPackageWidget(nDet=1, directory=folder,extension='.32')
+    settings = qt.QSettings('instrument_config.ini', qt.QSettings.IniFormat)
+    settings.setValue("DEFAULT/instrument","PAXY")
+    w = ReductionPackageWidget(directory=folder, instrument="PAXY")
     # init table
     model = w.table.model()
     index = model.index(0,0)
