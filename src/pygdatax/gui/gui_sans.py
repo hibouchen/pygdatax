@@ -301,11 +301,6 @@ class SansMainWindow(qt.QMainWindow):
                 a.setChecked(True)
                 group.triggered.emit(a)
 
-
-        convert2nxsAction = qt.QAction('Convert selected files in NXsas files', parent=self)
-        convert2nxsAction.triggered.connect(self.convert2nxsas)
-        tools_menu.addAction(convert2nxsAction)
-
         makePackageAction = qt.QAction("Make reduction package", parent=self)
         makePackageAction.triggered.connect(self.on_make_package)
         tools_menu.addAction(makePackageAction)
@@ -338,15 +333,6 @@ class SansMainWindow(qt.QMainWindow):
                                                       options=qt.QFileDialog.DontUseNativeDialog)
         if file:
             sans.treat_table(file, prefix='', extension='')
-
-    def convert2nxsas(self):
-        fileList = self.fileBrowser.get_selected_files()
-        for file in fileList:
-            if not file.endswith('.nxs'):
-                if os.path.exists(file.split('.')[0] + '.nxs'):
-                    print("NXsas file %s already exist" % file)
-                else:
-                    sans.convert2nxsas(file)
 
     def on_fileChanged(self, fileList):
         extension = self.settings.value(self.instrument+'/file_extension')
