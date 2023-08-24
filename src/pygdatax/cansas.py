@@ -7,11 +7,13 @@ import re
 import os
 from tempfile import TemporaryFile
 
-def convert2nxsas(filepath, temporary=False):
+def convert2nxsas(filepath,instrument, temporary=False):
     """
     convert file to nxsas file
     :param filepath:
     :type filepath: str
+    :param instrument: instrument name (XEUSS, SANSONE, PAXY, SANSLLB, ...)
+    :type instrument: str
     :param temporary: option to convert as a temporary file "tmp.nxs" in the same directory
     :type temporary: bool
     :return: the converted nxsas filepath
@@ -19,29 +21,30 @@ def convert2nxsas(filepath, temporary=False):
     """
     name, extension = os.path.splitext(filepath)
     root = None
-    if extension == '.edf':
-        root = edf2nxsas(filepath)
-    elif extension == '.32':
-        root = paxy2nxsas(filepath)
-    elif extension == '.hdf':
-        root = sansone2nxsas(filepath)
-    else:
-        pass
+
     if temporary:
         new_name = os.path.join(os.path.dirname(filepath), "tmp.nxs")
     else:
         new_name = filepath.split(".")[0]
         new_name += ".nxs"
+    if os.path.exists(new_name):
+        os.remove(new_name)
     try:
+        if instrument == 'XEUSS':
+            root = edf2nxsas(filepath)
+        elif instrument == 'PAXY':
+            root = paxy2nxsas(filepath)
+        elif instrument == 'SANSONE':
+            root = sansone2nxsas(filepath)
+        else:
+            raise ValueError("The instrument %s is not supported" % instrument)
         root.save(new_name, mode='w')
+        root.unlock()
         root.close()
     except NeXusError:
-        if os.path.exists(new_name):
-            os.remove(new_name)
-            root.save(new_name, mode='w')
-            root.unlock()
-        else:
-            raise Exception("Could not convert %s to nexus file" % filepath)
+            print("Could not convert %s to nexus file" % filepath)
+    except ValueError as err:
+        print(err)
     # return new_name
     return new_name
 
