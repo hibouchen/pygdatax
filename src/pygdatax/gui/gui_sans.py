@@ -9,6 +9,8 @@ import os
 from pygdatax.instruments import sans
 import shutil
 from nexusformat.nexus import NeXusError
+import yaml
+import importlib_resources
 from pygdatax import cansas
 import configparser
 
@@ -208,12 +210,15 @@ class DataFileBrowserWidget(qt.QWidget):
 
 class SansMainWindow(qt.QMainWindow):
     packageWindow = None
-    fileConverter = None
-    nDet = 1
-    instrument = ""
     def __init__(self):
         super().__init__()
-        self.settings = qt.QSettings("instrument_config.ini", qt.QSettings.IniFormat)
+        self.settings = qt.QSettings()
+        if self.settings.contains("current_instrument"):
+            name = self.settings.value("current_instrument")
+            self.setWindowTitle("pygdatax_" + name)
+        conf_file = importlib_resources.files("pygdatax.gui").joinpath("instrument_config.yml")
+        with open(conf_file, 'r') as file:
+            self.configDict = yaml.safe_load(file)
         self.fileBrowser = DataFileBrowserWidget()
         self.nexusTree = NexusTreeWidget()
         self.plotWindow = DataView()
@@ -286,20 +291,22 @@ class SansMainWindow(qt.QMainWindow):
 
         file_menu.addAction('&Exit', self.destroy)
         # instrument
-        default_instrument = self.settings.value("DEFAULT/instrument")
+        if self.settings.contains("current_instrument"):
+            current_instrument = self.settings.value("current_instrument")
+        else:
+            current_instrument = "XEUSS"
+            self.settings.setValue("current_instrument", current_instrument)
         group = qt.QActionGroup(instrument_menu)
-        for key in [i for i in self.settings.childGroups() if i != "DEFAULT" ]:
+        group.setExclusive(True)
+        group.triggered.connect(self.on_instrument_changed)
+        for key in self.configDict:
             action = qt.QAction(key, parent=self)
             action.setCheckable(True)
             instrument_menu.addAction(action)
             group.addAction(action)
-        group.setExclusive(True)
-        group.triggered.connect(self.on_instrument_changed)
-        # set default instrument
-        for a in group.actions():
-            if a.iconText() == default_instrument:
-                a.setChecked(True)
-                group.triggered.emit(a)
+            if key == current_instrument:
+                action.setChecked(True)
+
 
         makePackageAction = qt.QAction("Make reduction package", parent=self)
         makePackageAction.triggered.connect(self.on_make_package)
@@ -311,18 +318,19 @@ class SansMainWindow(qt.QMainWindow):
 
     def on_instrument_changed(self, action):
         name = action.iconText()
-        self.instrument = name
-        self.settings.setValue("DEFAULT/instrument", name)
+        self.settings.setValue("current_instrument", name)
         self.setWindowTitle("pygdatax_" + name)
-        self.fileConverter = eval("cansas."+self.settings.value(name+"/converter"))
-        self.nDet = self.settings.value(name+"/nDet")
 
     def on_make_package(self):
         directory = self.fileBrowser.get_directory()
+        current_instrument = self.settings.value("current_instrument")
+        nDet = self.configDict[current_instrument]["nDet"]
+        ext = self.configDict[current_instrument]["file_extension"]
         if self.packageWindow is None:
-            self.packageWindow = ReductionPackageWidget(nDet=int(self.settings.value(self.instrument+"/nDet")),
-                                                        directory=directory,
-                                                        extension=self.settings.value(self.instrument+"/file_extension"))
+            self.packageWindow = ReductionPackageWidget(nDet=nDet, extension=ext, directory=directory)
+        else:
+            self.packageWindow.set_detector_number(nDet)
+            self.packageWindow.table.set_extension(ext)
         self.packageWindow.show()
 
     def on_treat_table(self):
@@ -334,43 +342,32 @@ class SansMainWindow(qt.QMainWindow):
         if file:
             sans.treat_table(file, prefix='', extension='')
 
+    # TODO : handle mask files
     def on_fileChanged(self, fileList):
-        extension = self.settings.value(self.instrument+'/file_extension')
+        current_instrument = self.settings.value("current_instrument")
+        extension = self.configDict[current_instrument]['file_extension']
         nexusList = [file for file in fileList if file.endswith('.nxs')]
         rawDataList = [file for file in fileList if file.endswith(extension)]
-        if rawDataList != []:
-            temp_name = os.path.join(os.path.dirname(rawDataList[0]), "tmp.nxs")
+        maskDataList = [file for file in fileList if cansas.is_edf_mask(file)]
+        if rawDataList:
             try:
-                root = self.fileConverter(rawDataList[0])
-            except NeXusError:
-                return
-
-            try:
-                root.save(temp_name, mode='w')
-                root.close()
-                self.plotWindow.displayNxs([temp_name])
-                self.nexusTree.load_files([temp_name])
-            except NeXusError:
-                if os.path.exists(temp_name):
-                    os.remove(temp_name)
-                    root.save(temp_name, mode='w')
-                    root.unlock()
-            #     else:
-            #         raise Exception("Could not convert %s to nexus file" % rawDataList[0])
-            # except:
-            #     return
-
-
-        else:
-            self.nexusTree.load_files(fileList)
-            self.plotWindow.displayNxs(nexusList)
-
-        tempfileList = []
-        # self.nexusTree.load_files(fileList)
-        # self.plotWindow.displayNxs(nexusList)
+                nxfile = cansas.convert2nxsas(rawDataList[0], temporary=True)
+                if nxfile:
+                    nexusList.append(nxfile)
+            except NeXusError as err:
+                print(err)
+        if maskDataList:
+            for f in maskDataList:
+                try:
+                    nxfile = cansas.convert2nxsas(f, temporary=True)
+                    if nxfile:
+                        nexusList.append(nxfile)
+                except NeXusError as err:
+                    print(err)
+        self.nexusTree.load_files(nexusList)
+        self.plotWindow.displayNxs(nexusList)
 
     def on_nxtree_clicked(self, nodes):
-
         self.plotWindow.displayNxTree(nodes)
 
     def on_tree_operation(self):

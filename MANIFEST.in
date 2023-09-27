@@ -1,1 +1,2 @@
 include src/pygdatax/resources/*.ico
+include src/pygdatax/gui/instrument_config.yml

@@ -55,6 +55,18 @@ def regisoPyFAI(data, mask, x0, y0, pixel_size, bins, distance, wavelength):
 
 # TODO: handle inf and nan pixels
 def regiso(data, mask, x0, y0, x_pixel_size, y_pixel_size, bins, error=None):
+    """
+    Function to mak azimutal integration od 2D array
+    :param data: 2D arry to be regrouped
+    :param mask: mask (True= masked pixels)
+    :param x0: horizontal beam center position (pixel coordinate)
+    :param y0: vertical beam center position (pixel coordinate)
+    :param x_pixel_size: horizontal pixel size
+    :param y_pixel_size: vertical pixel size
+    :param bins: length of binned data
+    :param error: error data 2D array, if None, the error is assumed to bbe Poisson like
+    :return: r (distance from center), i (regrouped intensity),di (std on intensity), dr (std on r)
+    """
     y, x = np.indices(data.shape, dtype='float')
     y = (y-y0)*y_pixel_size
     x = (x-x0)*x_pixel_size

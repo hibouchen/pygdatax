@@ -5,9 +5,9 @@ import numpy as np
 import struct
 import re
 import os
-from tempfile import TemporaryFile
+from tempfile import NamedTemporaryFile
 
-def convert2nxsas(filepath,instrument, temporary=False):
+def convert2nxsas(filepath, temporary=False):
     """
     convert file to nxsas file
     :param filepath:
@@ -30,21 +30,26 @@ def convert2nxsas(filepath,instrument, temporary=False):
     if os.path.exists(new_name):
         os.remove(new_name)
     try:
-        if instrument == 'XEUSS':
-            root = edf2nxsas(filepath)
-        elif instrument == 'PAXY':
+        if extension == '.edf':
+            if is_edf_mask(filepath):
+                root = edfmask2nxsas(filepath)
+            else:
+                root = edf2nxsas(filepath)
+        elif extension == '.32':
             root = paxy2nxsas(filepath)
-        elif instrument == 'SANSONE':
+        elif extension == '.hdf':
             root = sansone2nxsas(filepath)
         else:
-            raise ValueError("The instrument %s is not supported" % instrument)
+            raise ValueError("File extension %s is not supported" % extension)
         root.save(new_name, mode='w')
         root.unlock()
         root.close()
     except NeXusError:
             print("Could not convert %s to nexus file" % filepath)
+            return None
     except ValueError as err:
         print(err)
+        return None
     # return new_name
     return new_name
 
@@ -142,6 +147,42 @@ def createEmptyNXsas(spectro_name='generic_sans', detector_number=1):
 
 def sansllb2nxsas(nexusfile):
     pass
+
+def is_edf_mask(filename):
+    """
+    Check if a file is an edf mask file issued from silx widget
+    :param filename: filepath of the file to be checked
+    :type filename: str
+    :return: True or False
+    :rtype: boolean
+    """
+    ans = False
+    if filename.endswith('.edf'):
+        fileObj = fabio.open(filename)
+        header = fileObj.header
+        print(header)
+        if "program_name" in header:
+            if header["program_name"] == "silx-mask":
+                ans = True
+    return ans
+
+def edfmask2nxsas(filename):
+    """
+    convert edf mask file to nexus file
+    :param filename: file path
+    :type filename: str
+    :return: nxexus file path
+
+    """
+    fileObj = fabio.open(filename)
+    header = fileObj.header
+    root = nx.NXroot()
+    root.entry0 = nx.NXentry()
+    root.entry0.data0 = nx.NXdata(nx.NXfield(fileObj.data))
+    root.entry0.type = "mask"
+    root.attrs["default"] = "entry0"
+    root.entry0.attrs["default"] = "data0"
+    return root
 
 
 def edf2nxsas(filename):

@@ -7,6 +7,9 @@ from pygdatax.instruments import sans
 from pygdatax import cansas
 from pygdatax.gui import DataView
 import typing
+import configparser
+import importlib_resources
+import yaml
 
 class SpectraItemDelegate(qt.QItemDelegate):
 
@@ -187,8 +190,7 @@ class SpectraTableView(TableView):
         if file.endswith('.nxs'):
             w.displayNxs([file])
         else:
-            settings = qt.QSettings("instrument_config.ini", qt.QSettings.IniFormat)
-            temp_file = cansas.convert2nxsas(file, settings.value("DEFAULT/instrument"), temporary=True)
+            temp_file = cansas.convert2nxsas(file, temporary=True)
             w.displayNxs([temp_file])
 
     def get_files(self):
@@ -209,6 +211,9 @@ class SpectraTableView(TableView):
                 else:
                     ans[key].append(None)
         return ans
+
+    def set_extension(self, ext):
+        self.model().set_extension(ext)
 
 
 class StandardsTableView(SpectraTableView):
@@ -339,19 +344,12 @@ class ReductionParametersTabWidget(qt.QTabWidget):
         return d_all
 
 
+
 class ReductionPackageWidget(qt.QWidget):
 
-    def __init__(self, parent=None, directory=None, instrument=None):
+    def __init__(self, parent=None, directory=None, extension="", nDet=1):
         super(ReductionPackageWidget, self).__init__(parent=parent)
-        self.settings = qt.QSettings("instrument_config.ini", qt.QSettings.IniFormat)
-        if instrument:
-            if instrument not in self.settings.childGroups():
-                raise ValueError("The instrument %s is not supported" % instrument)
-        else:
-            instrument = self.settings.value('DEFAULT/instrument')
-        nDet = int(self.settings.value(instrument+'/nDet'))
-        extension = self.settings.value(instrument+'/file_extension')
-        self.setWindowTitle("data treatment package "+ instrument)
+        self.setWindowTitle("data treatment package ")
         self.parameterTabWidget = ReductionParametersTabWidget(nDet=nDet)
         self.table = StandardsTableView(directory=None, extension=extension)
         self.directoryBrowser = DirectoryBrowserWidget(label='data directory:', parent=self)
@@ -460,9 +458,8 @@ class ReductionPackageWidget(qt.QWidget):
             if trans:
                 model.setData(index, trans)
 
-    def on_nDetChanged(self):
-        newdet = self.detNumberSpinBox.value()
-        self.parameterTabWidget.set_detector_number(newdet)
+    def set_detector_number(self, nDet):
+        self.parameterTabWidget.set_detector_number(nDet)
 
     def on_compute_transmission(self):
         files = self.table.get_files()
@@ -505,13 +502,15 @@ class ReductionTableWidget(qt.QWidget):
 
     def __init__(self, directory=None, extension=None, parent=None):
         super().__init__(parent=parent)
-        self.spectraTable = SpectraTableView(directory=directory, extension=extension, vertical_header=20*[""])
+        self.spectraTable = SpectraTableView(directory=directory, extension=extension, vertical_header=[str(i+1) for i in range(20)])
+        self.spectraTable.setSelectionMode(qt.QAbstractItemView.SingleSelection)
         self.sampleNameTable = qt.QTableWidget()
-        # self.sampleNameTable.verticalHeader().setVisible(False)
+        self.sampleNameTable.setSelectionMode(qt.QAbstractItemView.SingleSelection)
+        # self.sampleNameTable.verticalHeader().setVisible(True)
         self.sampleNameTable.setRowCount(20)
-        self.sampleNameTable.setColumnCount(1)
-        self.sampleNameTable.setHorizontalHeaderLabels(["name"])
-        self.sampleNameTable.verticalHeader().hide()
+        self.sampleNameTable.setColumnCount(2)
+        self.sampleNameTable.setHorizontalHeaderLabels(["e (mm)","name"])
+        # self.sampleNameTable.verticalHeader().hide()
         header = self.sampleNameTable.horizontalHeader()
         header.setSectionResizeMode(0, qt.QHeaderView.Stretch)
         layout = qt.QHBoxLayout()
@@ -525,6 +524,21 @@ class ReductionTableWidget(qt.QWidget):
         # self.sliderBar1.actionTriggered.connect(self.sync_scroll1)
         self.sliderBar1.valueChanged.connect(self.sync_scroll1)
         self.sliderBar2.valueChanged.connect(self.sync_scroll2)
+        self.spectraTable.selectionModel().currentRowChanged.connect(self.sync_selection)
+        self.sampleNameTable.selectionModel().currentRowChanged.connect(self.sync_selection)
+
+    def sync_selection(self, new_index, prev_index):
+        model = new_index.model()
+        row = new_index.row()
+        index = model.index(row,0)
+        if model == self.spectraTable.model():
+            sModel = self.sampleNameTable.selectionModel()
+            sModel.select(index, qt.QItemSelectionModel.ClearAndSelect)
+        elif model == self.sampleNameTable.model():
+            sModel = self.spectraTable.selectionModel()
+            sModel.select(index, qt.QItemSelectionModel.ClearAndSelect)
+        else:
+            pass
 
     def sync_scroll1(self):
         value1 = self.sliderBar1.value()
@@ -554,24 +568,24 @@ if __name__ == '__main__':
     folder = "/home/achennev/python/pygdatax/example_data/PAXY"
     settings = qt.QSettings('instrument_config.ini', qt.QSettings.IniFormat)
     settings.setValue("DEFAULT/instrument","PAXY")
-    w = ReductionPackageWidget(directory=folder, instrument="PAXY")
-    # init table
-    model = w.table.model()
-    index = model.index(0,0)
-    model.setData(index, standards['B4C'][0][0]+'.32')
-    index = model.index(0, 1)
-    model.setData(index, standards['B4C'][0][1] + '.32')
-    index = model.index(0, 2)
-    model.setData(index, standards['FD'][0] + '.32')
-    index = model.index(1,0)
-    model.setData(index, standards['EC'][0][0]+'.32')
-    index = model.index(1, 1)
-    model.setData(index, standards['EC'][0][1] + '.32')
-    index = model.index(1, 2)
-    model.setData(index, standards['FD'][0] + '.32')
+    # w = ReductionPackageWidget(directory=folder, nDet=1,extension=".32")
+    # # init table
+    # model = w.table.model()
+    # index = model.index(0,0)
+    # model.setData(index, standards['B4C'][0][0]+'.32')
+    # index = model.index(0, 1)
+    # model.setData(index, standards['B4C'][0][1] + '.32')
+    # index = model.index(0, 2)
+    # model.setData(index, standards['FD'][0] + '.32')
+    # index = model.index(1,0)
+    # model.setData(index, standards['EC'][0][0]+'.32')
+    # index = model.index(1, 1)
+    # model.setData(index, standards['EC'][0][1] + '.32')
+    # index = model.index(1, 2)
+    # model.setData(index, standards['FD'][0] + '.32')
 
 
-    # w = ReductionTableWidget(directory=folder)
+    w = ReductionTableWidget(directory=folder)
     w.show()
     result = app.exec_()
     app.deleteLater()
