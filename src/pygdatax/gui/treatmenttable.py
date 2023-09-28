@@ -45,7 +45,7 @@ class SpectraTableModel(qt.QAbstractTableModel):
         self._directory = None
         self._extension = extension
         self.set_directory(directory)
-        self._headers = ['scatt', 'trans', 'trans_empty', 'tr value']
+        self._headers = ['scatt', 'trans', 'tr value']
         self._vertical_header = vertical_header
         self._data = [["", "", "", ""]]
         if vertical_header:
@@ -71,7 +71,7 @@ class SpectraTableModel(qt.QAbstractTableModel):
         if index.isValid():
             if role == qt.Qt.DisplayRole or role == qt.Qt.EditRole:
                 value = self._data[index.row()][index.column()]
-                if index.column() ==3 and value is float:
+                if index.column() ==2 and value is float:
                     return "%.4f" % value
                 else:
                     return str(value)
@@ -79,7 +79,7 @@ class SpectraTableModel(qt.QAbstractTableModel):
     def setData(self, index: qt.QModelIndex, value: typing.Any, role= qt.Qt.EditRole) -> bool:
         if role ==qt. Qt.EditRole:
             col = index.column()
-            if col == 3:
+            if col == 2:
                 try:
                     self._data[index.row()][index.column()] = float(value)
                     self.dataChanged.emit(index, index)
@@ -344,7 +344,6 @@ class ReductionParametersTabWidget(qt.QTabWidget):
         return d_all
 
 
-
 class ReductionPackageWidget(qt.QWidget):
 
     def __init__(self, parent=None, directory=None, extension="", nDet=1):
@@ -356,6 +355,8 @@ class ReductionPackageWidget(qt.QWidget):
         # self.directoryButton = qt.QPushButton(parent=self)
         # self.directoryButton.setIcon(getQIcon('directory.ico'))
         #roi size for transmission computation
+        self.directBeamFile = FileBrowserWidget(directory=str(directory), label="Direct beam:")
+
         self.roiWidthLineEdit = qt.QLineEdit("10")
         self.roiWidthLineEdit.setValidator(qt.QDoubleValidator())
         self.roiHeightLineEdit = qt.QLineEdit("10")
