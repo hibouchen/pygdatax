@@ -1317,19 +1317,20 @@ class DataView(PlotWindow):
 
     def updateAddedRegionOfInterest(self, roi):
         """Called for each added region of interest: set the name"""
-        roisList = self.roiManager.getRois()
-        if len(roisList)>1:
-            self.roiManager.removeRoi(roisList[0])
-        if roi.getName() == '':
-            roi.setName('ROI %d' % len(self.roiManager.getRois()))
+        roisList = self.roiManager.getRois()[:-1]
+        if isinstance(roi, RectangleROI):
+            roi.setName("ROI center")
+            roi.setSelectable(True)
+            roi.setEditable(True)
+            for r in roisList:
+                if isinstance(r,RectangleROI):
+                    self.roiManager.removeRoi(r)
+        #
         # if isinstance(roi, LineMixIn):
         #     roi.setLineWidth(1)
         #     roi.setLineStyle('--')
         # if isinstance(roi, SymbolMixIn):
         #     roi.setSymbolSize(5)
-        if isinstance(roi, RectangleROI):
-            roi.setSelectable(True)
-            roi.setEditable(True)
 
     def _zValue(self, x, y):
         value = '-'
@@ -1350,21 +1351,22 @@ class DataView(PlotWindow):
 
     def findCenter(self):
         roisList = self.roiManager.getRois()
-        if roisList:
-            if isinstance(roisList[0], RectangleROI):
-                point = roisList[0].getOrigin()
-                size = roisList[0].getSize()
+        crossRoi = [r for r in roisList if isinstance(r, CrossROI)]
+        rectRoi = [r for r in roisList if isinstance(r, RectangleROI)]
+        for c in crossRoi:
+            self.roiManager.removeRoi(c)
+        if rectRoi:
+                point = rectRoi[0].getOrigin()
+                size = rectRoi[0].getSize()
                 for image in self.getAllImages():
                     data = image.getData(copy=False)
                     center = center_of_mass(data[int(point[1]):int(point[1])+int(size[1]),int(point[0]):int(point[0])+int(size[0])])
                     roiCenter = CrossROI()
-                    # roiCenter.setSelectable(True)
-                    # roiCenter.setEditable(True)
-
                     absoluteCenter = [center[1]+int(point[0]), center[0]+int(point[1])]
                     roiCenter.setPosition(np.array(absoluteCenter))
                     label = 'beam center\n x0 : %.3f y0: %.3f' % (absoluteCenter[0], absoluteCenter[1])
                     roiCenter.setName(label)
+                    roiCenter.setSelectable(True)
                     self.roiManager.addRoi(roiCenter)
 
     def displayNxs(self, files):
@@ -1895,6 +1897,143 @@ class SaveFileBrowserWidget(qt.QWidget):
         return self.directoryLineEdit.text()
 
 
+#TODO : finish this widgt first
+class DirectBeamView(PlotWindow):
+     def __init__(self):
+         super().__init__(backend=None, resetzoom=True,
+                         autoScale=True, logScale=False,
+                         grid=False, curveStyle=False, colormap=True,
+                         aspectRatio=True, yInverted=True,
+                         copy=False, save=False, print_=False,
+                         control=False, position= [('X', lambda x, y: x),
+                                                   ('Y', lambda x, y: y),
+                                                   ('Data', self._zValue)],
+                          roi=False, mask=False, fit=False)
+         posInfo = [('X', lambda x, y: x),
+                    ('Y', lambda x, y: y),
+                    ('Data', self._zValue)]
+        # custom fitmanager fit action
+
+         self.roiManager = RegionOfInterestManager(self)
+         self.roiManager.setColor('pink')
+         self.roiManager.sigRoiAdded.connect(self.updateAddedRegionOfInterest)
+         self.addToolBarBreak()
+         toolbar = qt.QToolBar('')
+         findCenterAction = qt.QAction(self)
+         findCenterAction.setIcon(getQIcon('target.ico'))
+         findCenterAction.setToolTip('find beam on the current ROI')
+         findCenterAction.triggered.connect(self.findCenter)
+         toolbar.addAction(findCenterAction)
+         self.addToolBar(toolbar)
+         legendWidget = self.getLegendsDockWidget()
+         # self.plotWindow.setDockOptions()
+         legendWidget.setAllowedAreas(qt.Qt.TopDockWidgetArea)
+         self.profileTools = Profile.ProfileToolBar(parent=self,
+                                                    plot=self)
+         self.addToolBar(self.profileTools)
+         self.setDefaultColormap(colors.Colormap(name='jet', normalization='log',
+                                                 vmin=None, vmax=None, autoscaleMode='stddev3')
+
+
+     def _zValue(self, x, y):
+         value = '-'
+         valueZ = - float('inf')
+         for image in self.getAllImages():
+             data = image.getData(copy=False)
+             if image.getZValue() >= valueZ:  # This image is over the previous one
+                 ox, oy = image.getOrigin()
+                 sx, sy = image.getScale()
+                 row, col = (y - oy) / sy, (x - ox) / sx
+                 if row >= 0 and col >= 0:
+                     # Test positive before cast otherwise issue with int(-0.5) = 0
+                     row, col = int(row), int(col)
+                     if row < data.shape[0] and col < data.shape[1]:
+                         value = data[row, col]
+                         valueZ = image.getZValue()
+         return value
+
+
+class DirectBeamWidget(qt.QWidget):
+
+    def __init__(self):
+        super().__init__()
+        self.plotwindow = PlotWindow(backend=None, resetzoom=True,
+                         autoScale=True, logScale=False,
+                         grid=False, curveStyle=False, colormap=True,
+                         aspectRatio=True, yInverted=True,
+                         copy=False, save=False, print_=False,
+                         control=False, position= [('X', lambda x, y: x),
+                                                  ('Y', lambda x, y: y),
+                                                  ('Data', self._zValue)],
+                         roi=False, mask=False, fit=False)
+        layout = qt.QVBoxLayout()
+        layout.addWidget(self.plotwindow)
+        self.setLayout(layout)
+
+    def _zValue(self, x, y):
+        value = '-'
+        valueZ = - float('inf')
+        for image in self.plotindow.getAllImages():
+            data = image.getData(copy=False)
+            if image.getZValue() >= valueZ:  # This image is over the previous one
+                ox, oy = image.getOrigin()
+                sx, sy = image.getScale()
+                row, col = (y - oy) / sy, (x - ox) / sx
+                if row >= 0 and col >= 0:
+                    # Test positive before cast otherwise issue with int(-0.5) = 0
+                    row, col = int(row), int(col)
+                    if row < data.shape[0] and col < data.shape[1]:
+                        value = data[row, col]
+                        valueZ = image.getZValue()
+        return value
+
+    def displayNxs(self, file):
+        self.plotwindow.clear()
+        h5file = sio.open(file)
+        if is_NXroot_with_default_NXdata(h5file):
+            nxd = get_default(h5file)
+            legend = os.path.basename(file).split('.')[0] + '/'
+            # legend += h5file['entry0/sample/sample_name'].asstr()[()]
+            try:
+                legend += h5file['entry0/sample/sample_name'][()].decode()
+            except AttributeError:
+                legend += h5file['entry0/sample/sample_name'][()]
+            except KeyError:
+                pass
+            self.plotwindow.setWindowTitle("truc")
+            if nxd.is_image:
+                if nxd.axes_names == [None, None]:
+                    origin = (0., 0.)
+                    scale = (1., 1.)
+                    xlabel = 'x [pixel]'
+                    ylabel = 'y [pixel]'
+                    self.plotwindow.setKeepDataAspectRatio(True)
+                    self.plotwindow.setXAxisLogarithmic(False)
+                    self.plotwindow.setYAxisLogarithmic(False)
+                else:
+                    aspect_button = self.getKeepDataAspectRatioButton()
+                    self.plotwindow.setKeepDataAspectRatio(False)
+                    origin = (nxd.axes[1][0], nxd.axes[0][1])
+                    scale_x = np.abs(nxd.axes[1][0] - nxd.axes[1][-1]) / len(nxd.axes[1])
+                    scale_y = np.abs(nxd.axes[0][0] - nxd.axes[0][-1]) / len(nxd.axes[0])
+                    scale = (scale_x, scale_y)
+                    xlabel = nxd.axes_names[1]
+                    ylabel = nxd.axes_names[0]
+                    if 'units' in nxd.axes[1].attrs:
+                        xlabel += ' [' + nxd.axes[1].attrs['units'] + ']'
+                    if 'units' in nxd.axes[0].attrs:
+                        ylabel += ' [' + nxd.axes[0].attrs['units'] + ']'
+
+                self.plotwindow.addImage(nxd.signal, replace=True,
+                              legend=legend, xlabel='x',
+                              ylabel='y',
+                              origin=origin,
+                              scale=scale)
+                self.plotwindow.setGraphXLabel(xlabel)
+                self.plotwindow.setGraphYLabel(ylabel)
+            else:
+                return
+
 if __name__ == "__main__":
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
     from pygdatax.instruments import sansllb
@@ -1934,7 +2073,7 @@ if __name__ == "__main__":
     #                )
     # # w = FitWidget(fitmngr=fitm)
     # w = DataView(fitmanager=fitm)
-    w = DirectoryBrowserLineWidget(label='file')
+    w = DirectBeamWidget()
 
     w.show()
     # w.get_commandLine()
