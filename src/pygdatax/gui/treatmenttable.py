@@ -189,6 +189,7 @@ class SpectraTableView(TableView):
             self.show_data_clicked.emit(file)
         # TODO: add view with n detectors once this widget will be available
         w = DataView()
+        w.setWindowTitle(data)
         w.show()
         if file.endswith('.nxs'):
             w.displayNxs([file])
@@ -347,24 +348,15 @@ class ReductionParametersTabWidget(qt.QTabWidget):
             d_all['distances'].append(d['distance'])
         return d_all
 
-
+# TODO: update this with confuigWidget
 class ReductionPackageWidget(qt.QWidget):
 
     def __init__(self, parent=None, directory=None, extension="", nDet=1):
         super(ReductionPackageWidget, self).__init__(parent=parent)
         self.setWindowTitle("data treatment package ")
-        self.parameterTabWidget = ReductionParametersTabWidget(nDet=nDet)
+        self.configWidget = ConfigSettingsWidget(nDet=nDet, extension=extension, directory=directory)
         self.table = StandardsTableView(directory=None, extension=extension)
         self.directoryBrowser = DirectoryBrowserWidget(label='data directory:', parent=self)
-        # self.directoryButton = qt.QPushButton(parent=self)
-        # self.directoryButton.setIcon(getQIcon('directory.ico'))
-        #roi size for transmission computation
-        self.directBeamFile = FileBrowserWidget(directory=str(directory), label="Direct beam:")
-
-        self.roiWidthLineEdit = qt.QLineEdit("10")
-        self.roiWidthLineEdit.setValidator(qt.QDoubleValidator())
-        self.roiHeightLineEdit = qt.QLineEdit("10")
-        self.roiHeightLineEdit.setValidator(qt.QDoubleValidator())
         # compute transmission button
         self.computeTrButton = qt.QPushButton("compute transmission")
         self.makePackageButton = qt.QPushButton("make reduction package")
@@ -374,18 +366,9 @@ class ReductionPackageWidget(qt.QWidget):
         # layout
         layout = qt.QVBoxLayout()
         layout.addWidget(self.directoryBrowser)
-        layout.addWidget(self.parameterTabWidget)
-        layout.addWidget(self.directBeamFile)
+        layout.addWidget(self.configWidget)
 
-        #roi
-        hlayout = qt.QHBoxLayout()
-        hlayout.addStretch(1)
-        hlayout.addWidget(qt.QLabel("roi width (pixels):"))
-        hlayout.addWidget(self.roiWidthLineEdit)
-        hlayout.addWidget(qt.QLabel("roi height (pixels):"))
-        hlayout.addWidget(self.roiHeightLineEdit)
-        hlayout.addStretch(1)
-        layout.addLayout(hlayout)
+        #rois
         layout.addWidget(self.computeTrButton)
         layout.addWidget(self.table)
         layout.addWidget(self.makePackageButton)
@@ -419,17 +402,22 @@ class ReductionPackageWidget(qt.QWidget):
 
     def on_makePackage(self):
         files = self.table.get_files()
-        params = self.parameterTabWidget.get_parameters()
+        params = self.configWidget.parameterTab.get_parameters()
         model = self.table.model()
         x0 = params["x0"]
         y0 = params["y0"]
         tList = len(files)*[None]
         try:
-            roi_width = float(self.roiWidthLineEdit.text())
-            roi_heigth = float(self.roiHeightLineEdit.text())
+            roi_width = float(self.configWidget.roiWidthLineEdit.text())
+            roi_heigth = float(self.configWidget.roiHeightLineEdit.text())
             roi = [int(x0[0]-roi_width/2), int(y0[0]-roi_heigth/2), int(x0[0]+roi_width/2), int(y0[0]+roi_heigth/2)]
         except TypeError:
             roi = [None, None, None, None]
+
+        # direct_beam
+        db_file = self.configWidget.get_directBeam()
+        if db_file:
+            db_file = cansas.convert2nxsas(db_file)
         for i, key in enumerate(files):
             # scattering file
             if files[key][0]:
@@ -437,15 +425,11 @@ class ReductionPackageWidget(qt.QWidget):
             # transmission file
             if files[key][1]:
                 files[key][1] = cansas.convert2nxsas(files[key][1])
-            # direct_beam
-            if files[key][2]:
-                files[key][2] = cansas.convert2nxsas(files[key][2])
-
             if files[key][0]:
                 for j in range(len(x0)):
                     sans.set_beam_center(files[key][0], x0=x0[j], y0=y0[j], detector_number=j)
                 tList[i] = sans.set_transmission(files[key][0], trans_file=files[key][1],
-                                                 direct_beam_file=files[key][2], roi=roi)
+                                                 direct_beam_file=db_file, roi=roi)
                 model.setData(model.index(i, 2), round(tList[i], 4))
         packagepath, _ = qt.QFileDialog.getSaveFileName(self, "Save reduction package", self.directoryBrowser.directory, "All (*.*) ;; Nexus (*.nxs)", options=qt.QFileDialog.DontUseNativeDialog)
         if packagepath:
@@ -459,27 +443,33 @@ class ReductionPackageWidget(qt.QWidget):
 
         for i, trans in enumerate(tList):
             model = self.table.model()
-            index = model.index(i, 3)
+            index = model.index(i, 2)
             if trans:
                 model.setData(index, trans)
 
     def set_detector_number(self, nDet):
-        self.parameterTabWidget.set_detector_number(nDet)
+        self.configWidget.parameterTab.set_detector_number(nDet)
 
     def on_compute_transmission(self):
         files = self.table.get_files()
-        params = self.parameterTabWidget.get_parameters()
+        params = self.configWidget.parameterTab.get_parameters()
         x0 = params["x0"]
         y0 = params["y0"]
         tList = len(files) * [None]
         model = self.table.model()
         try:
-            roi_width = float(self.roiWidthLineEdit.text())
-            roi_heigth = float(self.roiHeightLineEdit.text())
+            roi_width = float(self.configWidget.roiWidthLineEdit.text())
+            roi_heigth = float(self.configWidget.roiHeightLineEdit.text())
             roi = [int(x0[0] - roi_width / 2), int(y0[0] - roi_heigth / 2), int(x0[0] + roi_width / 2),
                    int(y0[0] + roi_heigth / 2)]
         except TypeError:
             roi = [None, None, None, None]
+
+        # direct_beam
+        db_file = self.configWidget.get_directBeam()
+        if db_file:
+            db_file = cansas.convert2nxsas(db_file)
+
         for i, key in enumerate(files):
             # scattering file
             if files[key][0]:
@@ -487,10 +477,6 @@ class ReductionPackageWidget(qt.QWidget):
             # transmission file
             if files[key][1]:
                 files[key][1] = cansas.convert2nxsas(files[key][1])
-            # direct_beam
-            db_file =  self.directBeamFile.get_file()
-            if db_file:
-                db_file = cansas.convert2nxsas(db_file)
 
             if files[key][0]:
                 for j in range(len(x0)):
@@ -498,7 +484,6 @@ class ReductionPackageWidget(qt.QWidget):
                 tList[i] = sans.set_transmission(files[key][0], trans_file=files[key][1],
                                                  direct_beam_file=db_file, roi=roi)
                 model.setData(model.index(i,2), round(tList[i],4))
-
 
     def on_quit(self):
         self.close()
@@ -560,6 +545,7 @@ class ConfigSettingsWidget(qt.QWidget):
         super().__init__(parent=parent)
         self.directory = directory
         self.extension = extension
+        self.dbWindow = None
         # build file completer
         if self.directory:
             if not self.extension:
@@ -570,8 +556,8 @@ class ConfigSettingsWidget(qt.QWidget):
         else:
             raise OSError("direct beam directory %s not found" % self.directory)
         # widget list
-        self.directBeamLineEdtit = qt.QLineEdit(parent=self)
-        self.directBeamLineEdtit.setCompleter(completer)
+        self.directBeamLineEdit = qt.QLineEdit(parent=self)
+        self.directBeamLineEdit.setCompleter(completer)
         self.roiWidthLineEdit = qt.QLineEdit("10")
         self.roiWidthLineEdit.setValidator(qt.QIntValidator())
         self.roiHeightLineEdit = qt.QLineEdit("10")
@@ -586,7 +572,7 @@ class ConfigSettingsWidget(qt.QWidget):
         layout.addWidget(self.parameterTab)
         hlayout = qt.QHBoxLayout()
         hlayout.addWidget(qt.QLabel("Direct Beam:"))
-        hlayout.addWidget(self.directBeamLineEdtit)
+        hlayout.addWidget(self.directBeamLineEdit)
         layout.addLayout(hlayout)
         hlayout = qt.QHBoxLayout()
         hlayout.addStretch(1)
@@ -609,7 +595,7 @@ class ConfigSettingsWidget(qt.QWidget):
         x0 = params["x0"]
         y0 = params["y0"]
         roi_width, roi_height = self.get_roi_size()
-        db_file = os.path.join(self.directory, self.directBeamLineEdtit.text())
+        db_file = os.path.join(self.directory, self.directBeamLineEdit.text())
         print(db_file)
         if not os .path.isfile(db_file) or not os.path.exists(db_file):
             return
@@ -618,19 +604,18 @@ class ConfigSettingsWidget(qt.QWidget):
         if x0[0] is None or y0[0] is None:
             root = nx.nxload(db_file, mode='r')
             size = root.entry0.data0.shape
-            x0[0] = size[1]/2
-            y0[0] = size[0]/2
+            x0[0] = root.entry0.instrument.detector0.beam_center_x.nxdata
+            y0[0] = root.entry0.instrument.detector0.beam_center_y.nxdata
+            root.close()
+        self.dbWindow = DirectBeamWidget()
+        self.dbWindow.setWindowTitle("Direct beam settings : " + self.directBeamLineEdit.text())
+        self.dbWindow.show()
+        self.dbWindow.displayNxs(db_file)
+        self.dbWindow.view.set_roi(x0[0],y0[0],roi_width, roi_height)
+        self.dbWindow.view.set_center_cross(x0[0],y0[0])
 
-        w = DirectBeamWidget()
-        w.show()
-        w.displayNxs(db_file)
-        w.plotwindow.roiManager.getRois()
-        rectRoi = RectangleROI()
-        rectRoi.setCenter([x0[0], y0[0]])
-        rectRoi.setSize([roi_width, roi_height])
-        rectRoi.setSelectable(True)
-        rectRoi.setEditable(True)
-        w.plotwindow.roiManager.addRoi(rectRoi)
+    def get_directBeam(self):
+        return os.path.join(self.directory, self.directBeamLineEdit.text())
 
 
 
@@ -638,40 +623,41 @@ class ConfigSettingsWidget(qt.QWidget):
 if __name__ == '__main__':
     import sys
 
-    # standards = dict()
-    # standards['FD'] = ['XY3200', 'XY3208', 'XY3216', 'XY3226']
-    # standards['B4C'] = [['XY3206', 'XY3200'], ['XY3214', 'XY3208'], ['XY3223', 'XY3216'], ['XY3233', 'XY3226']]
-    # standards['EC'] = [['XY3207', 'XY3203'], ['XY3215', 'XY3211'], ['XY3224', 'XY3219'], ['XY3234', 'XY3229']]
-    # standards['H2O'] = [[None, None], [None, None], ['XY3225', 'XY3220'], ['XY3235', 'XY3230']]
-    # sample = dict()
-    # sample['NE_PS30k_HG'] = [['XY3204', 'XY3201'],
-    #                               ['XY3212', 'XY3209'],
-    #                               ['XY3221', 'XY3217'],
-    #                               ['XY3231', 'XY3227']]
-    # mask_file = ['mask_TPQ.edf', 'mask_PQ.edf', 'mask_MQ.edf', 'mask_GQ.edf']
-    # norm_file = ['norm_TPQ.nxs', 'norm_PQ.nxs', 'norm_MQ.nxs', 'norm_GQ.nxs']
-    # sub_file = ['sous_TPQ.nxs', 'sous_PQ.nxs', 'sous_MQ.nxs', 'sous_GQ.nxs']
+    standards = dict()
+    standards['FD'] = ['XY3200', 'XY3208', 'XY3216', 'XY3226']
+    standards['B4C'] = [['XY3206', 'XY3200'], ['XY3214', 'XY3208'], ['XY3223', 'XY3216'], ['XY3233', 'XY3226']]
+    standards['EC'] = [['XY3207', 'XY3203'], ['XY3215', 'XY3211'], ['XY3224', 'XY3219'], ['XY3234', 'XY3229']]
+    standards['H2O'] = [[None, None], [None, None], ['XY3225', 'XY3220'], ['XY3235', 'XY3230']]
+    sample = dict()
+    sample['NE_PS30k_HG'] = [['XY3204', 'XY3201'],
+                                  ['XY3212', 'XY3209'],
+                                  ['XY3221', 'XY3217'],
+                                  ['XY3231', 'XY3227']]
+    mask_file = ['mask_TPQ.edf', 'mask_PQ.edf', 'mask_MQ.edf', 'mask_GQ.edf']
+    norm_file = ['norm_TPQ.nxs', 'norm_PQ.nxs', 'norm_MQ.nxs', 'norm_GQ.nxs']
+    sub_file = ['sous_TPQ.nxs', 'sous_PQ.nxs', 'sous_MQ.nxs', 'sous_GQ.nxs']
     app = qt.QApplication([])
+    qt.QLocale.setDefault(qt.QLocale(qt.QLocale.English, qt.QLocale.UnitedStates))
     folder = "/home/achennev/python/pygdatax/example_data/PAXY"
     # settings = qt.QSettings('instrument_config.ini', qt.QSettings.IniFormat)
     # settings.setValue("DEFAULT/instrument","PAXY")
-    # w = ReductionPackageWidget(directory=folder, nDet=1,extension=".32")
-    # # # init table
-    # model = w.table.model()
-    # index = model.index(0,0)
-    # model.setData(index, standards['B4C'][0][0]+'.32')
-    # index = model.index(0, 1)
-    # model.setData(index, standards['B4C'][0][1] + '.32')
-    # # index = model.index(0, 2)
-    # # model.setData(index, standards['FD'][0] + '.32')
-    # index = model.index(1,0)
-    # model.setData(index, standards['EC'][0][0]+'.32')
-    # index = model.index(1, 1)
-    # model.setData(index, standards['EC'][0][1] + '.32')
-    # index = model.index(1, 2)
+    w = ReductionPackageWidget(directory=folder, nDet=1,extension=".32")
+    # # init table
+    model = w.table.model()
+    index = model.index(0,0)
+    model.setData(index, standards['B4C'][0][0]+'.32')
+    index = model.index(0, 1)
+    model.setData(index, standards['B4C'][0][1] + '.32')
+    # index = model.index(0, 2)
     # model.setData(index, standards['FD'][0] + '.32')
+    index = model.index(1,0)
+    model.setData(index, standards['EC'][0][0]+'.32')
+    index = model.index(1, 1)
+    model.setData(index, standards['EC'][0][1] + '.32')
+    index = model.index(1, 2)
+    model.setData(index, standards['FD'][0] + '.32')
 
-    w = ConfigSettingsWidget(directory=folder, extension=".32")
+    # w = ConfigSettingsWidget(directory=folder, extension=".32")
     # w = ReductionTableWidget(directory=folder)
     w.show()
     result = app.exec_()
