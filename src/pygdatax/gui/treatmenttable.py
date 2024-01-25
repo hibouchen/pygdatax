@@ -7,6 +7,7 @@ import os
 from pygdatax.gui import FileBrowserWidget, DirectoryBrowserWidget, DirectBeamWidget
 from pygdatax.instruments import sans
 from pygdatax import cansas
+from pygdatax import nxlib
 from pygdatax.gui import DataView
 import typing
 import nexusformat.nexus as nx
@@ -199,26 +200,38 @@ class SpectraTableView(TableView):
 
     def get_files(self):
         """
-        :return: files
+        :return: scat files list, trans files list
         """
         model = self.model()
+        nRow= model.rowCount()
         directory = model.get_directory()
-        ans = {}
-        keyList =['dark_file', 'empty_cell_file', 'empty_beam_file', 'water_file']
-        for i, key in enumerate(keyList):
-            ans[key] = []
-            for j in range(2):
-                index = model.index(i,j)
-                text = model.data(index,role=0)
-                if text:
-                    ans[key].append(os.path.join(directory,text))
-                else:
-                    ans[key].append(None)
-        return ans
+        scatFileList = []
+        trFileList = []
+        # TODO : finish this method
+        for i in enumerate(nRow):
+            index = model.index(i, 0)
+            text = model.data(index, role=0)
+            if text:
+                scatFileList.append(os.path.join(directory,text))
+            else:
+                scatFileList.append(None)
+            index = model.index(i, 1)
+            text = model.data(index, role=0)
+            if text:
+                trFileList.append(os.path.join(directory, text))
+            else:
+                trFileList.append(None)
+        return scatFileList, trFileList
 
     def set_extension(self, ext):
         self.model().set_extension(ext)
 
+    def set_transmission(self, trList):
+        model = self.model()
+        for i, t in enumerate(trList):
+            if t:
+                index = model.index(i, 2)
+                model.setData(index,t)
 
 class StandardsTableView(SpectraTableView):
 
@@ -617,6 +630,62 @@ class ConfigSettingsWidget(qt.QWidget):
     def get_directBeam(self):
         return os.path.join(self.directory, self.directBeamLineEdit.text())
 
+class ConfigRunWidget(qt.QWidget):
+
+    def __init__(self,directory=None, extension=None):
+        super().__init__()
+        self.directory = directory
+        self.extension = extension
+        if self.directory:
+            if not self.extension:
+                completerList = os.listdir(self.directory)
+            else:
+                completerList = [file for file in os.listdir(self.directory) if file.endswith(self.extension)]
+            completer = qt.QCompleter(completerList)
+        else:
+            raise OSError("direct beam directory %s not found" % self.directory)
+        # self.dbCenterLineEdit = qt.QLineEdit()
+        # self.dbCenterLineEdit.setCompleter(completer)
+        self.dbTrLineEdit = qt.QLineEdit()
+        self.dbTrLineEdit.setCompleter(completer)
+        self.subLineEdit = FileBrowserWidget(label="sub package:", directory=self.directory, extensions=None)
+        self.normLineEdit = FileBrowserWidget(label="norm package:", directory=self.directory, extensions=None)
+        self.table = SpectraTableView(directory=self.directory, extension=self.extension, vertical_header=None)
+        formLayout = qt.QFormLayout()
+        # formLayout.addRow("direct beam center:", self.dbCenterLineEdit)
+        formLayout.addRow("direct beam trans:", self.dbTrLineEdit)
+        layout = qt.QVBoxLayout()
+        layout.addLayout(formLayout)
+        layout.addWidget(self.subLineEdit)
+        layout.addWidget(self.normLineEdit)
+        layout.addWidget(self.table)
+        self.setLayout(layout)
+
+    def get_parameters(self):
+        d = {}
+        # d["dbCenter"] = os.path.join(self.directory, self.dbCenterLineEdit.text())
+        d["dbTr"] = os.path.join(self.directory, self.dbCenterLineEdit.text())
+        d["normFile"] = self.normLineEdit.get_file()
+        d["subFile"] = self.subLineEdit.get_file()
+
+    def get_run(self):
+        scattFiles, transFiles = self.table.get_files()
+        return scattFiles, transFiles
+
+# TODO: finish this
+    def set_transmission(self):
+        scattFiles, transFiles = self.table.get_files()
+        d = self.get_parameters()
+        if not os.path.exists(d['subFile']):
+            return
+        sub_root = nx.nxload(d['subFile'],mode='r')
+        x0 = sub_root['entry0/parameters/detector0/beam_center_x']
+        y0 = sub_root['entry0/parameters/detector0/beam_center_y']
+        # db_root = nx.nx
+        # for trans in zip(scattFiles, transFiles):
+        #     for i in range(nDet):
+        #
+        #         mask = sub_root['entry0/parameters/detector' + str(i)+ 'mask']
 
 
 
@@ -639,17 +708,16 @@ if __name__ == '__main__':
     app = qt.QApplication([])
     qt.QLocale.setDefault(qt.QLocale(qt.QLocale.English, qt.QLocale.UnitedStates))
     folder = "/home/achennev/python/pygdatax/example_data/PAXY"
-    # settings = qt.QSettings('instrument_config.ini', qt.QSettings.IniFormat)
-    # settings.setValue("DEFAULT/instrument","PAXY")
+    settings = qt.QSettings('instrument_config.ini', qt.QSettings.IniFormat)
+    settings.setValue("DEFAULT/instrument","PAXY")
     w = ReductionPackageWidget(directory=folder, nDet=1,extension=".32")
-    # # init table
+    w.configWidget.directBeamLineEdit.setText("XY3200.32")
+    # init table
     model = w.table.model()
     index = model.index(0,0)
     model.setData(index, standards['B4C'][0][0]+'.32')
     index = model.index(0, 1)
     model.setData(index, standards['B4C'][0][1] + '.32')
-    # index = model.index(0, 2)
-    # model.setData(index, standards['FD'][0] + '.32')
     index = model.index(1,0)
     model.setData(index, standards['EC'][0][0]+'.32')
     index = model.index(1, 1)
@@ -659,6 +727,7 @@ if __name__ == '__main__':
 
     # w = ConfigSettingsWidget(directory=folder, extension=".32")
     # w = ReductionTableWidget(directory=folder)
+    # w = ConfigRunWidget(directory=folder, extension=".32")
     w.show()
     result = app.exec_()
     app.deleteLater()

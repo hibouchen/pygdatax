@@ -2002,11 +2002,15 @@ class DirectBeamView(PlotWindow):
             return
         point = rectRoi.getOrigin()
         size = rectRoi.getSize()
-        center = center_of_mass(data[int(point[1]):int(point[1]) + int(size[1]), int(point[0]):int(point[0]) + int(size[0])])
-        absoluteCenter = [center[1] + int(point[0]), center[0] + int(point[1])]
-        self.set_center_cross(absoluteCenter[0], absoluteCenter[1])
-        self.centerChanged.emit(absoluteCenter)
-        rectRoi.setCenter([absoluteCenter[0], absoluteCenter[1]])
+
+        center = center_of_mass(data[int(point[1]):int(point[1] + size[1]), int(point[0]):int(point[0] + size[0])])
+        if np.any(np.isnan(center)):
+            return
+        else:
+            absoluteCenter = [center[1] + int(point[0]), center[0] + int(point[1])]
+            self.set_center_cross(absoluteCenter[0], absoluteCenter[1])
+            self.centerChanged.emit(absoluteCenter)
+            rectRoi.setCenter([absoluteCenter[0], absoluteCenter[1]])
 
     def on_roi_changed(self):
         roi = self.roiManager.getCurrentRoi()
@@ -2025,9 +2029,11 @@ class DirectBeamWidget(qt.QWidget):
         super().__init__()
         self.view = DirectBeamView()
         self.x0LineEdit = qt.QLineEdit()
-        self.x0LineEdit.setEnabled(False)
+        self.x0LineEdit.setEnabled(True)
+        self.x0LineEdit.setValidator(qt.QDoubleValidator(-5000, 5000, 3, parent=self))
         self.y0LineEdit = qt.QLineEdit()
-        self.y0LineEdit.setEnabled(False)
+        self.y0LineEdit.setEnabled(True)
+        self.y0LineEdit.setValidator(qt.QDoubleValidator(-5000, 5000, 3, parent=self))
         self.roiWidthLineEdit = qt.QLineEdit()
         self.roiWidthLineEdit.setEnabled(True)
         self.roiWidthLineEdit.setValidator(qt.QDoubleValidator(1,5000,2,parent=self))
@@ -2040,10 +2046,13 @@ class DirectBeamWidget(qt.QWidget):
         self.roiHeightLineEdit.setValidator(validator)
         # signals
         self.findCenterButton.clicked.connect(self.on_findCenter)
-        self.view.centerChanged.connect(self.on_centerChanged)
+        self.findCenterButton.setToolTip("compute the center of mass of the ROI")
+        self.view.centerChanged.connect(self.on_centerUpdated)
         self.view.roiChanged.connect(self.on_roiChanged)
-        self.roiHeightLineEdit.textEdited.connect(self.on_roiSizeChanged)
-        self.roiWidthLineEdit.textEdited.connect(self.on_roiSizeChanged)
+        self.roiHeightLineEdit.editingFinished.connect(self.on_roiSizeChanged)
+        self.roiWidthLineEdit.editingFinished.connect(self.on_roiSizeChanged)
+        self.x0LineEdit.editingFinished.connect(self.on_centerChanged)
+        self.y0LineEdit.editingFinished.connect(self.on_centerChanged)
 
         gridLayout= qt.QGridLayout()
         gridLayout.addWidget(qt.QLabel("x0:"), 0, 0)
@@ -2064,7 +2073,7 @@ class DirectBeamWidget(qt.QWidget):
     def on_findCenter(self):
         self.view.auto_set_center()
 
-    def on_centerChanged(self, center):
+    def on_centerUpdated(self, center):
         self.x0LineEdit.setText(str(center[0]))
         self.y0LineEdit.setText(str(center[1]))
 
@@ -2081,6 +2090,13 @@ class DirectBeamWidget(qt.QWidget):
             self.view.set_roi_size(width, height)
         except ValueError:
             return
+    def on_centerChanged(self):
+        x0 = float(self.x0LineEdit.text())
+        y0 = float(self.y0LineEdit.text())
+        width = float(self.roiWidthLineEdit.text())
+        height = float(self.roiHeightLineEdit.text())
+        self.view.set_center_cross(x0, y0)
+        self.view.set_roi(x0, y0, width, height)
 
     def displayNxs(self, file):
         root = nx.nxload(file, mode='r')
