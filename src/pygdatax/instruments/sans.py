@@ -134,7 +134,10 @@ def make_reduction_package(output_file: str,
                            mask_files: Union[str, list]= None,
                            x0: Union[float, list] = None,
                            y0: Union[float, list] = None,
-                           distance: Union[float, list] = None
+                           distance: Union[float, list] = None,
+                           direct_beam_file=None,
+                           roi_width=10,
+                           roi_height=10
                            ):
     """
 
@@ -151,7 +154,7 @@ def make_reduction_package(output_file: str,
     :param mask_files: mask file path or list of mask file for each deteector [mask_0, mask_1, ...]
     :type mask_files: Union[float, list]
     :param x0: beam center in pixel or list of beam centers for each detector [x0_0, X0_1, ...].
-    :param y0:
+    :param y0: beam center in pixel or list of beam centers for each detector [x0_0, X0_1, ...].
     """
     # put parameter as a list
     if type(x0) != list:

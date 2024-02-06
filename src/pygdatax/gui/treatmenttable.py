@@ -207,7 +207,6 @@ class SpectraTableView(TableView):
         directory = model.get_directory()
         scatFileList = []
         trFileList = []
-        # TODO : finish this method
         for i in enumerate(nRow):
             index = model.index(i, 0)
             text = model.data(index, role=0)
@@ -506,7 +505,7 @@ class ReductionTableWidget(qt.QWidget):
 
     def __init__(self, directory=None, extension=None, parent=None):
         super().__init__(parent=parent)
-        self.spectraTable = SpectraTableView(directory=directory, extension=extension, vertical_header=[str(i+1) for i in range(20)])
+        self.spectraTable = SpectraTableView(directory=directory, extension=extension, vertical_header=[str(i+1) for i in range(1000)])
         self.spectraTable.setSelectionMode(qt.QAbstractItemView.SingleSelection)
         self.sampleNameTable = qt.QTableWidget()
         self.sampleNameTable.setSelectionMode(qt.QAbstractItemView.SingleSelection)
@@ -650,7 +649,7 @@ class ConfigRunWidget(qt.QWidget):
         self.dbTrLineEdit.setCompleter(completer)
         self.subLineEdit = FileBrowserWidget(label="sub package:", directory=self.directory, extensions=None)
         self.normLineEdit = FileBrowserWidget(label="norm package:", directory=self.directory, extensions=None)
-        self.table = SpectraTableView(directory=self.directory, extension=self.extension, vertical_header=None)
+        self.table = SpectraTableView(directory=self.directory, extension=self.extension, vertical_header=1000*[""])
         formLayout = qt.QFormLayout()
         # formLayout.addRow("direct beam center:", self.dbCenterLineEdit)
         formLayout.addRow("direct beam trans:", self.dbTrLineEdit)
@@ -710,6 +709,7 @@ if __name__ == '__main__':
     folder = "/home/achennev/python/pygdatax/example_data/PAXY"
     settings = qt.QSettings('instrument_config.ini', qt.QSettings.IniFormat)
     settings.setValue("DEFAULT/instrument","PAXY")
+
     w = ReductionPackageWidget(directory=folder, nDet=1,extension=".32")
     w.configWidget.directBeamLineEdit.setText("XY3200.32")
     # init table
@@ -726,7 +726,7 @@ if __name__ == '__main__':
     model.setData(index, standards['FD'][0] + '.32')
 
     # w = ConfigSettingsWidget(directory=folder, extension=".32")
-    # w = ReductionTableWidget(directory=folder)
+    # w = ReductionTable:Widget(directory=folder)
     # w = ConfigRunWidget(directory=folder, extension=".32")
     w.show()
     result = app.exec_()
