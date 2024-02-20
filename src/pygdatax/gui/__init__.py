@@ -1381,9 +1381,9 @@ class DataView(PlotWindow):
                 legend = os.path.basename(file).split('.')[0] + '/'
                 # legend += h5file['entry0/sample/sample_name'].asstr()[()]
                 try:
-                    legend += h5file['entry0/sample/sample_name'][()].decode()
+                    legend += h5file['entry0/sample/name'][()].decode()
                 except AttributeError:
-                    legend += h5file['entry0/sample/sample_name'][()]
+                    legend += h5file['entry0/sample/name'][()]
                 except KeyError:
                     pass
                 if nxd.is_curve:
@@ -1440,6 +1440,7 @@ class DataView(PlotWindow):
                     self.setGraphYLabel(ylabel)
                 else:
                     return
+            self.setGraphTitle(legend)
 
     def displayNxTree(self, nodes):
         self.clear()
@@ -1537,6 +1538,7 @@ class DataView(PlotWindow):
                     self.setKeepDataAspectRatio(False)
                 else:
                     return
+            self.setGraphTitle(legend)
 # TODO : finish it
 class DataView3Dectectors(PlotWindow):
 
