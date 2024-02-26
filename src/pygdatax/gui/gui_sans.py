@@ -340,7 +340,8 @@ class SansMainWindow(qt.QMainWindow):
                                                       filter="table (*.xlsx | *.ods);; All (*.*)",
                                                       options=qt.QFileDialog.DontUseNativeDialog)
         if file:
-            sans.treat_table(file, prefix='', extension='')
+            current_instrument = self.settings.value("current_instrument")
+            sans.treat_table(file, prefix='', extension=self.configDict[current_instrument]['file_extension'])
 
     # TODO : handle mask files
     def on_fileChanged(self, fileList):
@@ -404,6 +405,9 @@ class SansMainWindow(qt.QMainWindow):
         treemodel = self.nexusTree.treeview.findHdf5TreeModel()
         treemodel.clear()
         self.fileBrowser.on_context_menu(event)
+
+
+
 
 
 if __name__ == '__main__':
