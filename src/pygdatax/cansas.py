@@ -27,6 +27,8 @@ def convert2nxsas(filepath, temporary=False):
     else:
         new_name = filepath.split(".")[0]
         new_name += ".nxs"
+    if new_name == filepath:
+        new_name == filepath.split(".")[0] + "_treated.nxs"
     if os.path.exists(new_name):
         os.remove(new_name)
     try:
