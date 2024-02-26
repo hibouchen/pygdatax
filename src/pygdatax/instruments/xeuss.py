@@ -1,4 +1,8 @@
+import os.path
+
 import fabio
+import lmfit
+from lmfit import minimize, Parameter, Parameters
 import nexusformat.nexus as nx
 import numpy as np
 from pygdatax import nxlib, flib
@@ -779,6 +783,119 @@ def save_as_txt(filename):
         mat = np.stack((x, y))
     newfile = filename.split('.')[0]+'_'+sample_description+'.txt'
     np.savetxt(newfile, mat.transpose(), delimiter='\t')
+
+
+@nxlib.treatment_function(new_entry=True)
+def scale_to_file(root: nx.NXroot, file: str = None, xmin: float = 0, xmax: float = 10) -> None:
+    """
+    Scale the intensity of the data to overlap the one from another datafile on a specific q range
+    :param root: data file NXroot
+    :param file: datafile path on which overlapping will be perfomed
+    :param xmin: lower bound of the Q range to compute normalization factor
+    :param xmax: upper bound of the Q range to compute normalization factor
+    :return:
+    """
+    if file is None:
+        return
+    last_key = nxlib.get_last_entry_key(root)
+    entry = root[last_key]
+    new_root = nxlib.loadfile(file, mode='r')
+    new_entry = new_root[nxlib.get_last_entry_key(new_root)]
+    # check if nxdata fields are identical
+    keys = set(entry.data.keys())
+    new_keys = set(new_entry.data.keys())
+    if keys == new_keys and entry.data.nxsignal.nxdata.ndim == 1:
+        i1 = entry.data.nxsignal.nxdata
+        if 'uncertainties' in entry.data.nxsignal.attrs:
+            i1_errors = entry.data[entry.data.nxsignal.attrs['uncertainties']].nxdata
+        else:
+            i1_errors = np.zeros_like(i1)
+        if 'units' in entry.data.nxsignal.attrs:
+            i_units = entry.data.nxsignal.attrs['units']
+        else:
+            i_units = None
+        x1_key = entry.data.axes[0]
+        x1 = entry.data[x1_key].nxdata
+        if 'uncertainties' in entry.data[x1_key].attrs:
+            x1_errors = entry.data[entry.data[x1_key].attrs['uncertainties']].nxdata
+        else:
+            x1_errors = np.zeros_like(x1)
+        if 'units' in entry.data[x1_key].attrs:
+            x_units = entry.data[x1_key].attrs['units']
+        else:
+            x_units = None
+
+        i2 = new_entry.data.nxsignal.nxdata
+        if 'uncertainties' in new_entry.data.nxsignal.attrs:
+            i2_errors = new_entry.data[new_entry.data.nxsignal.attrs['uncertainties']].nxdata
+        else:
+            i2_errors = np.zeros_like(i2)
+        x2_key = new_entry.data.axes[0]
+        x2 = new_entry.data[x2_key].nxdata
+        if 'uncertainties' in new_entry.data[x2_key].attrs:
+            x2_errors = new_entry.data[new_entry.data[x2_key].attrs['uncertainties']].nxdata
+        else:
+            x2_errors = np.zeros_like(x2)
+
+        # take overlapping x range
+        index1 = np.argwhere(x1 >= np.min(x2))
+        index2 = np.argwhere(x1 <= np.max(x2))
+        index = np.intersect1d(index1, index2)
+        x1_cut = x1[np.min(index):np.max(index)]
+        y1_cut = i1[np.min(index):np.max(index)]
+
+        index1 = np.argwhere(x2 >= np.min(x1))
+        index2 = np.argwhere(x2 <= np.max(x1))
+        index = np.intersect1d(index1, index2)
+        x2_cut = x2[np.min(index):np.max(index)]
+        y2_cut = i2[np.min(index):np.max(index)]
+
+        # cut the overlapping range
+        index1 = np.argwhere(x1_cut >= xmin)
+        index2 = np.argwhere(x1_cut <= xmax)
+        index = np.intersect1d(index1, index2)
+        x1_cut = x1_cut[np.min(index):np.max(index)]
+        y1_cut = y1_cut[np.min(index):np.max(index)]
+
+        index1 = np.argwhere(x2_cut >= xmin)
+        index2 = np.argwhere(x2_cut <= xmax)
+        index = np.intersect1d(index1, index2)
+        x2_cut = x2_cut[np.min(index):np.max(index)]
+        y2_cut = y2_cut[np.min(index):np.max(index)]
+
+        y2_interp = np.interp(x1_cut, x2_cut, y2_cut)
+        def residual(pars):
+            return np.abs(y2_interp-pars['a'].value*y1_cut)**2
+
+        params = Parameters()
+        params.add('a', value=1, min=0, max=np.inf)
+        res = minimize(residual,params)
+        entry = root[last_key]
+        entry.data.nxsignal *= res.params['a'].value
+        entry.data.nxerrors *= res.params['a'].value
+        print(lmfit.fit_report(res))
+        return
+
+
+
+        # matini = np.array([np.append(x1, x2),
+        #                    np.append(i1, i2),
+        #                    np.append(i1_errors, i2_errors),
+        #                    np.append(x1_errors, x2_errors)])
+        # mat = matini[:, np.argsort(matini[0, :])]
+        # data = nx.NXdata()
+        # data.nxsignal = nx.NXfield(mat[1, :],
+        #                            name=entry.data.attrs['signal'],
+        #                            units=i_units)
+        # data.nxerrors = nx.NXfield(mat[2, :],
+        #                            name=entry.data.attrs['signal'] + '_errors')
+        # data.nxaxes = nx.NXfield(mat[0, :],
+        #                          name=entry.data.attrs['axes'][0],
+        #                          units=x_units)
+        # data.insert(mat[3, :],
+        #             name=entry.data.attrs['axes'][0] + '_errors')
+
+
 
 
 if __name__ == '__main__':

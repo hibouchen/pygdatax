@@ -11,6 +11,7 @@ from silx.gui import qt, colors
 from silx.gui.plot import PlotWindow, Profile, PlotWidget
 from silx .gui.plot.tools.roi import RegionOfInterestManager
 from silx.gui.plot.items.roi import RectangleROI, CrossROI, VerticalLineROI
+from silx.gui.plot.items.curve import Curve
 from silx.gui.plot.actions.fit import FitAction
 from silx.gui.fit import FitWidget
 from silx.math.fit import FitManager, fittheories
@@ -83,6 +84,57 @@ def get_nxs_description(nxs_filepath):
                 des.append(root.attrs['file_time'])
                 root.close()
     return des
+
+def nxdata_axes_label(nxd: nx.NXdata, p: float = 1, n: float = 0) -> tuple:
+    """
+
+    :param nxdata: NXdata to generate axes label with custom represention yx^n vs x^p
+    :type nxdata: NXdata
+    :param p: x axis exponant
+    :type p: float
+    :param n: y axis exponent (yx^n)
+    :type n: float
+    :return: [xlabel, ylabel]
+    """
+    xlabel = ''
+    ylabel = ''
+    if nxd.is_curve:
+        xlabel = nxd.axes_names[0]
+        if p > 1:
+            xlabel += r'$^{%i}$' % p
+        if 'units' in nxd.axes[0].attrs:
+            xunit = nxd.axes[0].attrs['units']
+            if p>1:
+                xunit = '(' + xunit
+                xunit += r')$^{%i}$' % p
+            xlabel += '[' + xunit + ']'
+
+        ylabel = nxd.signal_name
+        if 'units' in nxd.signal.attrs:
+            if n > 0:
+                ylabel += nxd.axes_names[0]
+                ylabel += r'$^{%i}$' % n
+            yunit = nxd.signal.attrs['units']
+            if n>0:
+                yunit += '(' + nxd.axes[0].attrs['units'] + ')'
+                yunit += r'$^{%i}$' % n
+            ylabel += ' [' + yunit + ']'
+
+    elif nxd.is_image:
+        if nxd.axes_names == [None, None]:
+            xlabel = 'x [pixel]'
+            ylabel = 'y [pixel]'
+        else:
+            xlabel = nxd.axes_names[1]
+            ylabel = nxd.axes_names[0]
+            if 'units' in nxd.axes[1].attrs:
+                xlabel += ' [' + nxd.axes[1].attrs['units'] + ']'
+            if 'units' in nxd.axes[0].attrs:
+                ylabel += ' [' + nxd.axes[0].attrs['units'] + ']'
+    else:
+        pass
+    return xlabel, ylabel
+
 
 
 class EdfFileTable(qt.QTableWidget):
@@ -1304,6 +1356,11 @@ class DataView(PlotWindow):
         findCenterAction.setToolTip('find beam on the current ROI')
         findCenterAction.triggered.connect(self.findCenter)
         toolbar.addAction(findCenterAction)
+        # exponent tool for porod representation
+        self.exponentTool = ExponentWidget(parent=self)
+        toolbar.addWidget(self.exponentTool)
+        self.exponentTool.exponentChanged.connect(self.updateExponent)
+
         self.addToolBar(toolbar)
         legendWidget = self.getLegendsDockWidget()
         # self.plotWindow.setDockOptions()
@@ -1373,11 +1430,13 @@ class DataView(PlotWindow):
         self.clear()
         c = ['blue', 'red', 'green', 'black', 'yellow', 'grey', 'magenta', 'cyan',
              'darkGreen', 'darkBrown', 'darkCyan', 'darkYellow', 'darkMagenta']
-
+        legend = ""
         for i, file in enumerate(files):
             h5file = sio.open(file)
             if is_NXroot_with_default_NXdata(h5file):
                 nxd = get_default(h5file)
+                yexp, xexp = self.exponentTool.get_exponent()
+                xlabel, ylabel = nxdata_axes_label(nxd, n=yexp, p=xexp)
                 legend = os.path.basename(file).split('.')[0] + '/'
                 # legend += h5file['entry0/sample/sample_name'].asstr()[()]
                 try:
@@ -1386,34 +1445,28 @@ class DataView(PlotWindow):
                     legend += h5file['entry0/sample/name'][()]
                 except KeyError:
                     pass
+
                 if nxd.is_curve:
-                    xlabel = nxd.axes_names[0]
-                    ylabel = nxd.signal_name
-                    if 'units' in nxd.axes[0].attrs:
-                        xlabel += ' [' + nxd.axes[0].attrs['units'] + ']'
-                    if 'units' in nxd.signal.attrs:
-                        ylabel += ' [' + nxd.signal.attrs['units'] + ']'
                     try:
                         col = colors.COLORDICT[c[i]]
                     except IndexError:
                         col = c[randint(len(c))]
-                    self.addCurve(nxd.axes[0], nxd.signal,
-                                             yerror=nxd.errors,
-                                             legend=legend,
-                                             replace=False,
-                                             color=col,
-                                             xlabel=xlabel,
-                                             ylabel=ylabel,
-                                             resetzoom=True)
-                    self.setGraphXLabel(xlabel)
-                    self.setGraphYLabel(ylabel)
+                    x = np.array(nxd.axes[0])**xexp
+                    y = np.array(nxd.signal)*np.array(nxd.axes[0])**yexp
+                    yerror = np.array(nxd.errors)*np.array(nxd.axes[0])**yexp
+                    self.addCurve(x, y,
+                                  yerror=yerror,
+                                  legend=legend,
+                                  replace=False,
+                                  color=col,
+                                  resetzoom=True)
                     self.setKeepDataAspectRatio(False)
                 elif nxd.is_image:
                     if nxd.axes_names == [None, None]:
                         origin = (0., 0.)
                         scale = (1., 1.)
-                        xlabel = 'x [pixel]'
-                        ylabel = 'y [pixel]'
+                        # xlabel = 'x [pixel]'
+                        # ylabel = 'y [pixel]'
                         self.setKeepDataAspectRatio(True)
                         self.setXAxisLogarithmic(False)
                         self.setYAxisLogarithmic(False)
@@ -1424,61 +1477,57 @@ class DataView(PlotWindow):
                         scale_x = np.abs(nxd.axes[1][0] - nxd.axes[1][-1]) / len(nxd.axes[1])
                         scale_y = np.abs(nxd.axes[0][0] - nxd.axes[0][-1]) / len(nxd.axes[0])
                         scale = (scale_x, scale_y)
-                        xlabel = nxd.axes_names[1]
-                        ylabel = nxd.axes_names[0]
-                        if 'units' in nxd.axes[1].attrs:
-                            xlabel += ' [' + nxd.axes[1].attrs['units'] + ']'
-                        if 'units' in nxd.axes[0].attrs:
-                            ylabel += ' [' + nxd.axes[0].attrs['units'] + ']'
+                        # xlabel = nxd.axes_names[1]
+                        # ylabel = nxd.axes_names[0]
+                        # if 'units' in nxd.axes[1].attrs:
+                        #     xlabel += ' [' + nxd.axes[1].attrs['units'] + ']'
+                        # if 'units' in nxd.axes[0].attrs:
+                        #     ylabel += ' [' + nxd.axes[0].attrs['units'] + ']'
 
                     self.addImage(nxd.signal, replace=True,
                                                legend=legend, xlabel='x',
                                                ylabel='y',
                                                origin=origin,
                                                scale=scale)
-                    self.setGraphXLabel(xlabel)
-                    self.setGraphYLabel(ylabel)
                 else:
                     return
-            self.setGraphTitle(legend)
+                self.setGraphXLabel(xlabel)
+                self.setGraphYLabel(ylabel)
+                self.setGraphTitle(legend)
 
     def displayNxTree(self, nodes):
         self.clear()
         c = ['blue', 'red', 'green', 'black', 'yellow', 'grey', 'magenta', 'cyan',
              'darkGreen', 'darkBrown', 'darkCyan', 'darkYellow', 'darkMagenta']
-
+        yexp, xexp = self.exponentTool.get_exponent()
+        legend = ''
         for i, s in enumerate(nodes):
             if is_group(s.h5py_object) or is_file(s.h5py_object):
                 nxd = get_default(s.h5py_object)
                 if nxd is None:
                     return
-                elif not nxd.is_valid:
+                if not nxd.is_valid:
                     return
                 legend = os.path.split(s.h5py_object.file.filename)[1] + s.h5py_object.name
+                yexp, xexp = self.exponentTool.get_exponent()
+                xlabel, ylabel = nxdata_axes_label(nxd, n=yexp, p= xexp)
                 if nxd.is_curve:
-                    xlabel = nxd.axes_names[0]
-                    ylabel = nxd.signal_name
-                    if 'units' in nxd.axes[0].attrs:
-                        xlabel += ' [' + nxd.axes[0].attrs['units'] + ']'
-                    if 'units' in nxd.signal.attrs:
-                        ylabel += ' [' + nxd.signal.attrs['units'] + ']'
-                    self.addCurve(nxd.axes[0], nxd.signal,
-                                               yerror=nxd.errors,
-                                               legend=legend,
-                                               replace=False,
-                                               color=colors.COLORDICT[c[i]],
-                                               xlabel=xlabel,
-                                               ylabel=ylabel,
-                                               resetzoom=True)
-                    self.setGraphXLabel(xlabel)
-                    self.setGraphYLabel(ylabel)
+                    x = np.array(nxd.axes[0]) ** xexp
+                    y = np.array(nxd.signal) * np.array(nxd.axes[0]) ** yexp
+                    yerror = np.array(nxd.errors) * np.array(nxd.axes[0]) ** yexp
+                    self.addCurve(x, y,
+                                  yerror=yerror,
+                                  legend=legend,
+                                  replace=False,
+                                  color=colors.COLORDICT[c[i]],
+                                  xlabel=xlabel,
+                                  ylabel=ylabel,
+                                  resetzoom=True)
                     self.setKeepDataAspectRatio(False)
                 elif nxd.is_image:
                     if None in nxd.axes_names:
                         origin = (0., 0.)
                         scale = (1., 1.)
-                        xlabel = 'x [pixel]'
-                        ylabel = 'y [pixel]'
                         self.setKeepDataAspectRatio(True)
                         self.setXAxisLogarithmic(False)
                         self.setYAxisLogarithmic(False)
@@ -1489,22 +1538,17 @@ class DataView(PlotWindow):
                         scale_x = np.abs(nxd.axes[1][0] - nxd.axes[1][-1]) / len(nxd.axes[1])
                         scale_y = np.abs(nxd.axes[0][0] - nxd.axes[0][-1]) / len(nxd.axes[0])
                         scale = (scale_x, scale_y)
-                        xlabel = nxd.axes_names[1]
-                        ylabel = nxd.axes_names[0]
-                        if 'units' in nxd.axes[1].attrs:
-                            xlabel += ' [' + nxd.axes[1].attrs['units'] + ']'
-                        if 'units' in nxd.axes[0].attrs:
-                            ylabel += ' [' + nxd.axes[0].attrs['units'] + ']'
 
                     self.addImage(nxd.signal, replace=True,
                                                legend=legend, xlabel='x',
                                                ylabel='y',
                                                origin=origin,
                                                scale=scale)
-                    self.setGraphXLabel(xlabel)
-                    self.setGraphYLabel(ylabel)
                 else:
                     return
+                self.setGraphXLabel(xlabel)
+                self.setGraphYLabel(ylabel)
+
             elif is_dataset(s.h5py_object):
                 legend = os.path.split(s.h5py_object.file.filename)[1] + s.h5py_object.name
                 if len(s.h5py_object.shape) == 2:
@@ -1539,6 +1583,26 @@ class DataView(PlotWindow):
                 else:
                     return
             self.setGraphTitle(legend)
+
+    # TODO finish this
+    def updateExponent(self, prevExp, newExp):
+        itemList = self.getItems()
+        for item in itemList:
+            if isinstance(item, Curve):
+                x, y, dx, dy = item.getData(copy=True)
+                x = x**(1/(prevExp[1]))
+                y = y/x**(prevExp[0])
+                n = newExp[0]
+                p = newExp[1]
+                item.setData(x**p, y*x**n, yerror=dy*x**n)
+        if len(itemList) > 0:
+            self.resetZoom()
+
+
+
+
+
+
 # TODO : finish it
 class DataView3Dectectors(PlotWindow):
 
@@ -2105,6 +2169,52 @@ class DirectBeamWidget(qt.QWidget):
         data = root.entry0.data0.data.nxdata
         self.view.clear()
         self.view.addImage(data, legend=file.split('.')[0], xlabel = 'x [pixel]', ylabel='y [pixel]')
+
+class ExponentWidget(qt.QWidget):
+    """
+    Widget with 2 LineEdits emtting a tuple of both fflaot values. This widget is used within datavie toolbar in order
+    to change the representation mode
+    """
+    exponentChanged = qt.pyqtSignal(list, list)
+    def __init__(self, parent=None):
+        super().__init__(parent=parent)
+        self.current_exp = [0,1]
+        self.yAxisExponent = qt.QLineEdit("0", parent=self)
+        validator = qt.QDoubleValidator()
+        validator.setLocale(qt.QtCore.QLocale("en_US"))
+        self.yAxisExponent.setValidator(validator)
+        self.xAxisExponent = qt.QLineEdit("1", parent=self)
+        rx = qt.QtCore.QRegExp("[1-9]{1}")  # +++
+        val = qt.QRegExpValidator(rx)
+        self.xAxisExponent.setValidator(val)
+        layout = qt.QHBoxLayout()
+        layout.addWidget(qt.QLabel("I Q^n:"))
+        layout.addWidget(self.yAxisExponent)
+        layout.addWidget(qt.QLabel("Q^p"))
+        layout.addWidget(self.xAxisExponent)
+        self.setLayout(layout)
+        self.xAxisExponent.textChanged.connect(self.on_exponentChanged)
+        self.yAxisExponent.textChanged.connect(self.on_exponentChanged)
+
+    def on_exponentChanged(self):
+        try:
+            yexpo = float(self.yAxisExponent.text())
+            xexpo = float(self.xAxisExponent.text())
+            self.exponentChanged.emit(self.current_exp, [yexpo, xexpo])
+            self.current_exp = [yexpo, xexpo]
+        except (ValueError, TypeError):
+            pass
+
+    def get_exponent(self):
+        yexpo = 0
+        xexpo = 1
+        try:
+            yexpo = float(self.yAxisExponent.text())
+            xexpo = float(self.xAxisExponent.text())
+        except (ValueError, TypeError):
+            pass
+        return [yexpo, xexpo]
+
 if __name__ == "__main__":
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
     from pygdatax.instruments import sansllb
