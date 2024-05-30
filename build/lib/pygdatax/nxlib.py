@@ -14,6 +14,7 @@ import numpy as np
 import fabio
 from scipy.io import loadmat, matlab
 import decorator
+import pygdatax.cansas
 NXREAD_VERSION = '0.0'
 
 def build_nexus_from_mat(filename):
@@ -158,6 +159,9 @@ def build_nexus_from_edf(filename):
     wvl = float(header['WaveLength']) * 1e10
     sizeX = float(header['s1hr']) + float(header['s1hl'])
     sizeY = float(header['s1bot']) + float(header['s1top'])
+    flux = float(header['pilai1'])
+    if flux==0:
+        flux = 1
     source = nx.NXsource(description='genix3D', radiation='x-ray',
                          incident_wavelength=nx.NXfield(wvl, attrs={'units': 'angstrom'}),
                          incident_wavelength_spread=0,
@@ -169,10 +173,12 @@ def build_nexus_from_edf(filename):
     entry.instrument.insert(aperture)
     entry.instrument.insert(collimator)
     entry.instrument.insert(source)
-
+    tr = float(header['pilroi1'])
+    if tr == 0:
+        tr = 1
     sample = nx.NXsample(sample_name=header['Comment'],
                          thickness=nx.NXfield(1.0, attrs={'units': 'mm'}),
-                         transmission=float(header['pilroi1']),
+                         transmission=tr,
                          x_position=nx.NXfield(float(header['x']), attrs={'units': 'mm'}),
                          y_position=nx.NXfield(float(header['z']), attrs={'units': 'mm'}),
                          om=nx.NXfield(float(header['om']), attrs={'units': 'deg'}),
@@ -587,15 +593,16 @@ def get_processed_entry_key(root, function):
                     out_key = entry_key
     return out_key
 
-
 def loadfile(file, mode='r+'):
     name, extension = os.path.splitext(file)
     if extension == '.edf':
         build_nexus_from_edf(file)
         extension = '.nxs'
+    elif extension == '.32':
+        pygdatax.cansas.paxy2nxsas(file)
+        extension = '.nxs'
     root = nx.nxload(name + extension, mode=mode, recursive=False)
     return root
-
 
 def copy_entry(new_root, old_root, new_entry_key, old_entry_key):
     old_entry = old_root[old_entry_key]

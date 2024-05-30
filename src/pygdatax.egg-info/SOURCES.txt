@@ -20,6 +20,7 @@ src/pygdatax/gui/customsilx.py
 src/pygdatax/gui/dataviewer.py
 src/pygdatax/gui/gui_log.py
 src/pygdatax/gui/gui_rxxeuss.py
+src/pygdatax/gui/gui_sans.py
 src/pygdatax/gui/gui_sans_llb.py
 src/pygdatax/gui/gui_survey.py
 src/pygdatax/gui/gui_xeuss.py

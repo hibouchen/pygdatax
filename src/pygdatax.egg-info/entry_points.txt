@@ -2,4 +2,3 @@
 pygdatax_gui = pygdatax.gui.gui_xeuss:main
 pygdatax_log = pygdatax.gui.gui_log:main
 pygdatax_rx = pygdatax.gui.gui_rxxeuss:main
-

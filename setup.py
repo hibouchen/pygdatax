@@ -30,7 +30,7 @@ required_packages = [
 
 setup(
     name='pygdatax',
-    version='0.2.9',
+    version='0.2.10',
     url='',
     license='',
     author='achennev',
