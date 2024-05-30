@@ -4,7 +4,7 @@ from silx.math.fit import FitManager, fittheories
 from pygdatax.gui import DataView
 from pygdatax.icons import getQIcon
 import warnings
-from matplotlib import mplDeprecation
+# from matplotlib import mplDeprecation
 import os
 import numpy as np
 
@@ -274,7 +274,7 @@ def main():
     import sys
     # unlock hdf5 files for file access during plotting
     os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
-    warnings.filterwarnings("ignore", category=mplDeprecation)
+    # warnings.filterwarnings("ignore", category=mplDeprecation)
     app = qt.QApplication([])
     # sys.excepthook = qt.exceptionHandler
     window = LogMainWindow()
