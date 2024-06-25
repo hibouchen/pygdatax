@@ -24,13 +24,14 @@ required_packages = [
     'nexusformat',
     'openpyxl',
     'pyyaml',
-    'ipython'
+    'ipython',
+    'pyqt5'
 ]
 
 
 setup(
     name='pygdatax',
-    version='0.2.10',
+    version='0.2.11',
     url='',
     license='',
     author='achennev',
