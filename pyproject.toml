@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools >= 61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pygdatax"
+description = "Python libray for Small Angle Neutron (SANS) and X-ray (SAXS) scattering data treatment and visualization."
+version = "0.2.11"
+requires-python = ">= 3.8"
+dependencies = [
+  "silx",
+  "matplotlib",
+  "scipy",
+  "pyFAI",
+  "nexusformat",
+  "openpyxl",
+  "pyyaml",
+  "ipython",
+  "lmfit"
+]
+
+authors = [
+  {name = "Alexis Chenneviere", email = "alexis.chenneviere@cea.fr"}
+]
+readme = "README.md"
+keywords = ["SAXS", "SANS", "XRR", "data reduction"]
+
+[project.optional-dependencies]
+full = ["PyQt5"]
+
+[project.gui-scripts]
+pygdatax_gui="pygdatax.gui.gui_xeuss:main"
+pygdatax_log="pygdatax.gui.gui_log:main"
+pygdatax_rx="pygdatax.gui.gui_rxxeuss:main"
+
+[tool.setuptools]
+# ...
+# By default, include-package-data is true in pyproject.toml, so you do
+# NOT have to specify this line.
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]

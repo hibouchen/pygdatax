@@ -6,3 +6,4 @@ nexusformat
 openpyxl
 pyyaml
 ipython
+pyqt5

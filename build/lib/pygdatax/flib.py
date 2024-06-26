@@ -144,12 +144,12 @@ def xy2polar(data, mask, x0, y0, x_pixel_size, y_pixel_size, npt_r, npt_chi):
         str : the last entry key
 
     """
-    y, x = np.indices(data.shape, dtype=np.float)
+    y, x = np.indices(data.shape, dtype='float')
     y = (y - y0) * y_pixel_size
     x = (x - x0) * x_pixel_size
     r_grid = np.ma.masked_array(data=np.sqrt(x ** 2 + y ** 2), mask=mask).compressed()
     chi_grid = np.ma.masked_array(data=np.angle(x + 1j * y, deg=True), mask=mask).compressed()
-    masked_data = np.ma.masked_array(data=data, mask=mask, dtype=np.float).compressed()
+    masked_data = np.ma.masked_array(data=data, mask=mask, dtype='float').compressed()
     count, b, c = np.histogram2d(r_grid, chi_grid, (npt_r, npt_chi))
     count1 = np.maximum(1, count)
     bins_azim = b[1:]
@@ -183,13 +183,13 @@ def xy2polarQ(data, mask, x0, y0, x_pixel_size, y_pixel_size, npt_q, npt_chi,
         str : the last entry key
 
     """
-    y, x = np.indices(data.shape, dtype=np.float)
+    y, x = np.indices(data.shape, dtype='float')
     y = (y - y0) * y_pixel_size
     x = (x - x0) * x_pixel_size
     r_grid = np.ma.masked_array(data=np.sqrt(x ** 2 + y ** 2), mask=mask).compressed()
     q_grid = 4*np.pi*np.sin(np.arctan(r_grid/distance)/2)/wavelength
     chi_grid = np.ma.masked_array(data=np.angle(x + 1j * y, deg=True), mask=mask).compressed()
-    masked_data = np.ma.masked_array(data=data, mask=mask, dtype=np.float).compressed()
+    masked_data = np.ma.masked_array(data=data, mask=mask, dtype='float').compressed()
     count, b, c = np.histogram2d(q_grid, chi_grid, (npt_q, npt_chi))
     count1 = np.maximum(1, count)
     bins_azim = b[1:]
