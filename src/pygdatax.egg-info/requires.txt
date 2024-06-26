@@ -6,4 +6,7 @@ nexusformat
 openpyxl
 pyyaml
 ipython
-pyqt5
+lmfit
+
+[full]
+PyQt5

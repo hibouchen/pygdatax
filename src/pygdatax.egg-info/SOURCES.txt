@@ -1,6 +1,7 @@
 MANIFEST.in
 README.md
-setup.py
+pyproject.toml
+src/dataformat/sansllb_nexus.py
 src/pygdatax/__init__.py
 src/pygdatax/cansas.py
 src/pygdatax/flib.py
