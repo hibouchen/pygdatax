@@ -12,7 +12,8 @@
             "program": "${file}",
             "console": "integratedTerminal",
             "env": {
-                "PYTHONPATH": "${workspaceFolder}/src/"}
+                "PYTHONPATH": "/home/achennev/python/pygdatax/src"
+            }
         }
     ]   
 }

@@ -1,0 +1,6 @@
+{
+    "terminal.integrated.env.linux": {
+        "PYTHONPATH": "/home/achennev/python/pygdatax/src"
+    },
+    "python.envFile": "${workspaceFolder}/.env"
+}

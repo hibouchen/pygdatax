@@ -238,7 +238,7 @@ def resu(root: nx.NXroot, dark_file: str = None, ec_file: str = None, eb_file: s
     data.r_errors = fs.r_errors
     del entry['data']
     entry['data'] = data
-    q_scale(root.file_name, distance=distance)#, new_entry=False)
+    q_scale(root.nxfilename, distance=distance)#, new_entry=False)
     return
 
 

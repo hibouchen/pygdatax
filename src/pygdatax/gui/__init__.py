@@ -2,6 +2,7 @@ import sys
 import os
 import shutil
 import warnings
+from datetime import datetime
 
 # from matplotlib import mplDeprecation
 import numpy as np
@@ -63,7 +64,7 @@ def get_nxs_description(nxs_filepath):
                 des.append(str(entry.sample.transmission.nxdata))
                 des.append(str(entry.instrument.detector.distance.nxdata))
                 des.append(str(entry.sample.count_time.nxdata))
-                des.append(root.attrs['file_time'])
+                des.append(datetime.fromtimestamp(root.nxfile.mtime).strftime('%Y-%m-%d %H:%M:%S'))
                 root.close()
             except (KeyError, nx.NeXusError, ValueError):
                 des = []
@@ -80,7 +81,7 @@ def get_nxs_description(nxs_filepath):
                 des.append(str(entry.sample.transmission.nxdata))
                 des.append(str(entry.instrument.detector.distance.nxdata))
                 des.append(str(entry.sample.count_time.nxdata))
-                des.append(root.attrs['file_time'])
+                des.append(datetime.fromtimestamp(root.nxfile.mtime).strftime('%Y-%m-%d %H:%M:%S'))
                 root.close()
     return des
 
@@ -1753,46 +1754,8 @@ if __name__ == "__main__":
     from silx.gui.fit import FitWidget
     from silx.math.fit import FitManager
     from numpy import tan, deg2rad
-    app = qt.QApplication([])
-    # splash_pix = qt.QPixmap('/home/achennev/python/pygdatax/src/pygdatax/resources/empty_cell.png')
-    #
-    # splash = qt.QSplashScreen(splash_pix, qt.Qt.WindowStaysOnTopHint)
-    # splash.setMask(splash_pix.mask())
-    # splash.show()
-    # app.processEvents()
-    #
-    # warnings.filterwarnings("ignore", category=mplDeprecation)
-    #
-    # def fit_distance_and_offset(x, distance, offset):
-    #     """
-    #     fitting function for the specular postion
-    #     Args:
-    #         x: goniometer position in degree
-    #         distance: sample to detector distance
-    #         offset: goniometer offset in degree
-    #
-    #     Returns:
-    #
-    #     """
-    #     # 0.172 is the pixel size in mm
-    #     return tan(2 * deg2rad(x - offset)) * distance / 0.172
-    #
-    #
-    # fitm = FitManager()
-    # # FITMANAGER.loadtheories(fittheories)
-    # fitm.addtheory("fun2",
-    #                function=fit_distance_and_offset,
-    #                parameters=["distance", "offset"]
-    #                )
-    # # w = FitWidget(fitmngr=fitm)
-    # w = DataView(fitmanager=fitm)
-    w = DirectoryBrowserLineWidget(label='file')
-
-    w.show()
-    # w.get_commandLine()
-
-    # splash.finish(window)
-    result = app.exec_()
-    app.deleteLater()
-    sys.exit(result)
+    des  = get_nxs_description("/home/achennev/Bureau/PIL pour tiago/PIL NP/2021-07-21_TOC/2021-07-21_TOC_0_89050.nxs")
+    print(des)
+    des2  = get_nxs_description("/home/achennev/Bureau/PIL pour tiago/PIL NP/2021-07-21_TOC/2021-07-21_TOC_0_89060.nxs")
+    print(des2)
 
