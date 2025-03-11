@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pygdatax"
 description = "Python libray for Small Angle Neutron (SANS) and X-ray (SAXS) scattering data treatment and visualization."
-version = "0.2.11"
+version = "0.2.12"
 requires-python = ">= 3.8"
 dependencies = [
   "silx",
