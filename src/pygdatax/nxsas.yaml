@@ -1,1 +1,79 @@
+# on veut une structure de données qui ressemble à ça:
 
+root
+  raw_data (NXentry)
+    title
+    run
+    start_time
+    end_time
+    duration
+    data0
+    data1
+    
+    instrument
+      name
+      source
+      aperture
+      detector0
+      detector1
+      collimator
+      monitor
+    sample
+      name
+      description
+      position
+      orientation
+      pressure
+      thickness
+      
+    environment
+      temperature
+      pressure
+      humidity
+      magnetic field
+      
+    user
+      name
+      email
+      proposal_ID
+      proposal_title
+
+  normalized raw_data (NXentry)
+    mask
+    empty cell
+    background
+    empty beam
+    transmission
+    direct beam
+    normalized data
+      data0
+      data1
+      
+  reduced1D_data (NXentry)
+    data
+      errors
+      axes
+      metadata
+      
+  reduced2D_data
+    data
+    errors
+    axes
+    metadata
+    
+  sector_data
+    data
+    errors
+    axes
+    metadata
+    
+  polar_cut_data
+    data
+    errors
+    axes
+    metadata
+    
+  
+    
+
+# Il faudra une acrchitecture pour les scans 1D, 2D et sector.

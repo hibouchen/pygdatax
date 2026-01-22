@@ -1,6 +1,6 @@
 import numpy as np
 from scipy import ndimage
-from pyFAI.azimuthalIntegrator import AzimuthalIntegrator
+# from pyFAI.azimuthalIntegrator import AzimuthalIntegrator
 from pyFAI.detectors import Detector
 from pyFAI.units import Unit
 import silx.io
@@ -40,18 +40,18 @@ def crop_image(m, corners):
     return cropM
 
 
-def regisoPyFAI(data, mask, x0, y0, pixel_size, bins, distance, wavelength):
-    det = Detector(pixel1=pixel_size/1000, pixel2=pixel_size/1000)
-    poni1 = y0*pixel_size
-    # det = Pilatus1M()
-    poni1 = y0*pixel_size/1000
-    poni2 = x0*pixel_size/1000
-    ai = AzimuthalIntegrator(dist=distance/1000, poni1=poni1, poni2=poni2,
-                             detector=det, wavelength=wavelength*1e-10)
-    results = ai.integrate1d(data, bins, correctSolidAngle=False,
-                             error_model='poisson',
-                             mask=mask, unit='r_mm')
-    return results.radial, results.intensity, results.sigma
+# def regisoPyFAI(data, mask, x0, y0, pixel_size, bins, distance, wavelength):
+#     det = Detector(pixel1=pixel_size/1000, pixel2=pixel_size/1000)
+#     poni1 = y0*pixel_size
+#     # det = Pilatus1M()
+#     poni1 = y0*pixel_size/1000
+#     poni2 = x0*pixel_size/1000
+#     ai = AzimuthalIntegrator(dist=distance/1000, poni1=poni1, poni2=poni2,
+#                              detector=det, wavelength=wavelength*1e-10)
+#     results = ai.integrate1d(data, bins, correctSolidAngle=False,
+#                              error_model='poisson',
+#                              mask=mask, unit='r_mm')
+#     return results.radial, results.intensity, results.sigma
 
 # TODO: handle inf and nan pixels
 def regiso(data, mask, x0, y0, x_pixel_size, y_pixel_size, bins, error=None):

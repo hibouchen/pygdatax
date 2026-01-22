@@ -423,7 +423,7 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
         data.nxsignal = nx.NXfield(fs.nxsignal.nxdata,
                                    name='I', attrs={'units': r'cm$^{-1}$'})
         # data.nxerrors = np.ma.masked_array(fs.nxerrors.nxdata, mask=mask_sum)
-        data.nxerrors = fs.nxerrors.nxdata
+        data.nxerrors = fs.nxerrors.nxdataP
         data.nxaxes = [nx.NXfield(qy_binned, name='Qy', attrs={'units': r'$A^{-1}$'}),
                        nx.NXfield(qx_binned, name='Qx', attrs={'units': r'$A^{-1}$'})
                        ]

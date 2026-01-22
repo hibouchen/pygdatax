@@ -150,7 +150,7 @@ class SpectraTableView(qt.QTableView):
 
     def browse_data(self):
         index = self.currentIndex()
-        file, filter = qt.QFileDialog.getOpenFileName(self, caption="open data", directory=self.model()._directory, filter="Nexus File (*.nxs);; All (*.*)", options=qt.QFileDialog.DontUseNativeDialog)
+        file, filter = qt.QFileDialog.getOpenFileName(self, caption="open data", directory=self.model()._directory, filter="Nexus File (*.nxs) ;; All (*.*)", options=qt.QFileDialog.DontUseNativeDialog)
         # if self.directory:
         #     dialog.setDirectory(self.directory)
         if file:

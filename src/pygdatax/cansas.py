@@ -111,7 +111,7 @@ def createEmptyNXsas(spectro_name='generic_sans', detector_number=1):
                          name=''
                          )
     entry.insert(sample)
-    root.entry0 = entry
+    root.raw_data = entry
     return root
 
 

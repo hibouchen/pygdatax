@@ -2,7 +2,7 @@ import sys
 import os
 import warnings
 
-from matplotlib import mplDeprecation
+# from matplotlib import mplDeprecation
 import numpy as np
 import fabio
 from silx.gui import qt, colors
@@ -375,7 +375,7 @@ if __name__ == "__main__":
     # splash.show()
     # app.processEvents()
     #
-    warnings.filterwarnings("ignore", category=mplDeprecation)
+    # warnings.filterwarnings("ignore", category=mplDeprecation)
     ##################################################################
     window = SansLlbMainWindow()
     window.show()

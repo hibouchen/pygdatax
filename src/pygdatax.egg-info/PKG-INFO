@@ -1,11 +1,12 @@
-Metadata-Version: 2.1
+Metadata-Version: 2.2
 Name: pygdatax
-Version: 0.2.11
+Version: 0.2.12
 Summary: Python libray for Small Angle Neutron (SANS) and X-ray (SAXS) scattering data treatment and visualization.
 Author-email: Alexis Chenneviere <alexis.chenneviere@cea.fr>
 Keywords: SAXS,SANS,XRR,data reduction
-Requires-Python: >=3.8
+Requires-Python: >=3.10
 Description-Content-Type: text/markdown
+License-File: LICENSE.txt
 Requires-Dist: silx
 Requires-Dist: matplotlib
 Requires-Dist: scipy
