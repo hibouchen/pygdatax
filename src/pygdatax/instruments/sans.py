@@ -1,3 +1,5 @@
+from datetime import datetime
+from logging import root
 from fabio.app.convert import get_output_filename
 
 from pygdatax import flib
@@ -59,6 +61,98 @@ def find_direct_beam(file: str, roi: list =None):
     return [x0, y0]
 
 
+def has_beamstop(
+    file: str,
+    *,
+    detector_number: int = 0,
+    x0: float | None = None,
+    y0: float | None = None,
+    inner_radius_px: float = 4.0,
+    annulus_radii_px: tuple[float, float] = (8.0, 20.0),
+    direct_beam_factor: float = 5.0,
+    beamstop_ratio_threshold: float = 0.5,
+    return_details: bool = False,
+):
+    """
+    Detect whether a beamstop is present on the central detector.
+
+    This is typically the main difference between a transmission measurement (no beamstop)
+    and a scattering measurement (beamstop present).
+
+    Args:
+        file: NeXus file path.
+        detector_number: detector index (default: 0).
+        x0, y0: beam center (pixels). If not provided, uses the values stored in the file.
+        inner_radius_px, annulus_radii_px: geometry used to probe center vs surrounding ring.
+        direct_beam_factor, beamstop_ratio_threshold: heuristics thresholds (see `pygdatax.flib.detect_beamstop`).
+        return_details: if True, also returns a dict of computed features.
+
+    Returns:
+        bool, or (bool, dict): True if beamstop likely present.
+    """
+    root = nx.nxload(file, mode="r")
+    try:
+        det = root.entry0.instrument[f"detector{detector_number}"]
+        data = det.data.nxdata
+        if x0 is None:
+            try:
+                x0 = float(det.beam_center_x.nxdata)
+            except Exception:
+                x0 = (data.shape[1] - 1) / 2.0
+        if y0 is None:
+            try:
+                y0 = float(det.beam_center_y.nxdata)
+            except Exception:
+                y0 = (data.shape[0] - 1) / 2.0
+        return flib.detect_beamstop(
+            data,
+            x0=x0,
+            y0=y0,
+            inner_radius_px=inner_radius_px,
+            annulus_radii_px=annulus_radii_px,
+            direct_beam_factor=direct_beam_factor,
+            beamstop_ratio_threshold=beamstop_ratio_threshold,
+            return_details=return_details,
+        )
+    finally:
+        root.close()
+
+
+def detect_measurement_type(
+    file: str,
+    *,
+    detector_number: int = 0,
+    x0: float | None = None,
+    y0: float | None = None,
+    inner_radius_px: float = 4.0,
+    annulus_radii_px: tuple[float, float] = (8.0, 20.0),
+    direct_beam_factor: float = 5.0,
+    beamstop_ratio_threshold: float = 0.5,
+    return_details: bool = False,
+):
+    """
+    Classify a SANS measurement as 'transmission' or 'scattering' based on beamstop presence.
+
+    Returns:
+        str, or (str, dict)
+    """
+    res = has_beamstop(
+        file,
+        detector_number=detector_number,
+        x0=x0,
+        y0=y0,
+        inner_radius_px=inner_radius_px,
+        annulus_radii_px=annulus_radii_px,
+        direct_beam_factor=direct_beam_factor,
+        beamstop_ratio_threshold=beamstop_ratio_threshold,
+        return_details=return_details,
+    )
+    if return_details:
+        beamstop_present, details = res
+        return ("scattering" if beamstop_present else "transmission"), details
+    return "scattering" if res else "transmission"
+
+
 @nxlib.treatment_function(new_entry=False)
 def set_beam_center(root: nx.NXroot, x0: float = None, y0: float = None, detector_number: int = 0) -> None:
     """
@@ -118,6 +212,7 @@ def set_transmission(root: nx.NXroot, trans_file: str = None, direct_beam_file: 
             entry['sample/transmission'] = t
             return t
         else:
+            print('Transmission file or direct beam file not found')
             return
     else:
         print('No transmission file or direct beam file povided')
@@ -128,6 +223,7 @@ def set_transmission(root: nx.NXroot, trans_file: str = None, direct_beam_file: 
 def make_reduction_package(output_file: str,
                            dark_file: str = None, empty_cell_file: str = None, empty_beam_file: str = None,
                            water_file: str = None,
+                           direct_beam_file: str = None,
                            mask_files: Union[str, list]= None,
                            x0: Union[float, list] = None,
                            y0: Union[float, list] = None,
@@ -150,15 +246,8 @@ def make_reduction_package(output_file: str,
     :param x0: beam center in pixel or list of beam centers for each detector [x0_0, X0_1, ...].
     :param y0:
     """
-    # put parameter as a list
-    if type(x0) != list:
-        x0 = [x0]
-    if type(y0) != list:
-        y0 = [y0]
-    if type(mask_files) != list:
-        mask_files = [mask_files]
-    if type(distance) != list:
-        distance = [distance]
+
+
     root = nx.NXroot()
     root.save(output_file, mode='w')
     nDet = 1
@@ -190,6 +279,36 @@ def make_reduction_package(output_file: str,
         water_root.close()
         def_params = get_default_reduction_parameters(water_root)
 
+    if direct_beam_file is not None:
+        db_root = nx.nxload(direct_beam_file, mode='r')
+        nDet = nxlib.get_detector_number(db_root)
+        nxlib.copy_entry(root, db_root, 'direct beam', 'entry0')
+        db_root.close()
+        def_params = get_default_reduction_parameters(db_root)
+    # put parameter as a list
+    if type(x0) != list:
+        x0 = [x0]
+    if len(x0) < nDet:
+        while len(x0) < nDet:
+            x0.append(None)
+    
+    if type(y0) != list:
+        y0 = [y0]
+    if len(y0) < nDet:
+        while len(y0) < nDet:
+            y0.append(None) 
+    
+    if type(mask_files) != list:
+        mask_files = [mask_files]
+    if len(mask_files) < nDet:
+        while len(mask_files) < nDet:
+            mask_files.append(None)
+
+    if type(distance) != list:
+        distance = [distance]
+    if len(distance) < nDet:
+        while len(distance) < nDet:
+            distance.append(None)
     params_entry = nx.NXgroup()
     root.insert(params_entry, name='parameters')
     # check that lists have the same length
@@ -240,6 +359,9 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
     nDet = nxlib.get_detector_number(root)
     if type(distance) != list:
         distance = [distance]
+    if len(distance) < nDet:
+        while len(distance) < nDet:
+            distance.append(None)
     if len(distance) != nDet:
         raise ValueError('Distances should have the same lenght as the number of detector (%i here))' % nDet)
 
@@ -423,7 +545,7 @@ def reduction2D(root: nx.NXroot, sub_file: str = None, norm_file: str = None,
         data.nxsignal = nx.NXfield(fs.nxsignal.nxdata,
                                    name='I', attrs={'units': r'cm$^{-1}$'})
         # data.nxerrors = np.ma.masked_array(fs.nxerrors.nxdata, mask=mask_sum)
-        data.nxerrors = fs.nxerrors.nxdataP
+        data.nxerrors = fs.nxerrors.nxdata
         data.nxaxes = [nx.NXfield(qy_binned, name='Qy', attrs={'units': r'$A^{-1}$'}),
                        nx.NXfield(qx_binned, name='Qx', attrs={'units': r'$A^{-1}$'})
                        ]
@@ -615,7 +737,7 @@ def treat_normalization_package(norm_file: str) -> None:
 
 
 @nxlib.treatment_function(new_entry=True)
-def normalization_factor(root: nx.NXroot, factor: float = None) -> None:
+def normalization_factor(root: nx.NXroot, factor: Union[float,list] = 1) -> None:
     """
     Apply a multiplcation factor to the current data
     :param root: NXroot data
@@ -628,7 +750,7 @@ def normalization_factor(root: nx.NXroot, factor: float = None) -> None:
     if type(factor) != list:
         factor = [factor]
     while len(factor) < nDet:
-        factor.append(1.0)
+        factor.append(1)
     if len(factor) > nDet:
         factor = factor[:nDet]
     last_key = nxlib.get_last_entry_key(root)
@@ -680,8 +802,27 @@ def cut(root: nx.NXroot, xmin: float = None, xmax: float = None, detector_number
         entry['data' + str(detector_number)] = data_cut
         return
 
+@nxlib.treatment_function(new_entry=True)
+def merge_detector_data(root: nx.NXroot) -> None:
+    """
+    Merge data from different detectors into data0
+    :param root: NXroot data
+    :type root: NXroot
+    :return:
+    """
+    last_key = nxlib.get_last_entry_key(root)
+    entry = root[last_key]
+    data_keys_list = nxlib.get_nxdata_key(root, last_key)
+    data_list = []
+    for key in data_keys_list:
+        data_list.append(entry[key])
+    data_merged = nxlib.concatnxdata(data_list)
+    for key in data_keys_list:
+        del entry[key]
 
-# TODO : finish this
+    entry['data0'] = data_merged
+    return
+
 @nxlib.treatment_function(output_file=True, new_entry=False)
 def concat(concat_file, *args):
     """
@@ -708,7 +849,11 @@ def concat(concat_file, *args):
             root.close()
         nxdata_conc = nxlib.concatnxdata(nxdataList)
         new_root['entry0/' + key] = nxdata_conc
-        new_root.close()
+    # new_root['entry0/process'] = nx.NXprocess(program='concatenate 1D data files',
+    #                                 sequence_index=1,
+    #                                 date=str(datetime.today()))
+    new_root.attrs['default'] = 'entry0'
+    new_root.close()
     return
 
 @nxlib.treatment_function(new_entry=False)
@@ -716,3 +861,40 @@ def set_distance(root: nx.NXroot, distance: float = None, detector_number: int =
     if distance:
         root.entry0.instrument['detector'+str(detector_number)].distance = distance
     return
+
+
+def save_as_txt(filename):
+    if not filename.endswith('.nxs'):
+        print('cannot convert non nexus file')
+        return
+    root = nx.nxload(filename, mode='r')
+    last_key = nxlib.get_last_entry_key(root)
+    try:
+        sample_description = root[last_key].sample.name.nxdata.decode()
+    except AttributeError:
+        sample_description = root[last_key].sample.name.nxdata
+    data = root[last_key + '/data0']
+    signal_key = data.signal
+    if isinstance(data[signal_key], nx.tree.NXlinkfield):
+        signal_key = data.nxsignal.nxtarget
+    else:
+        signal_key = last_key + '/data0/' + data.signal
+    
+    y = root[signal_key].nxdata
+    dy = data.nxerrors
+    if len(y.shape) > 1:
+        print("Cannot save 2D data as .txt file")
+        return
+
+    x = data.nxaxes[0].nxdata
+    dx = None
+    if data.axes+'_errors' in data:
+        dx = data[data.axes+'_errors'].nxdata
+    if dx is not None and dy is not None:
+        mat = np.stack((x, y, dy, dx))
+    elif dx is None and dy is not None:
+        mat = np.stack((x, y, dy))
+    else:
+        mat = np.stack((x, y))
+    newfile = filename.split('.')[0]+'_'+sample_description+'.txt'
+    np.savetxt(newfile, mat.transpose(), delimiter='\t')

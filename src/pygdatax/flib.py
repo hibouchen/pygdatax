@@ -7,11 +7,17 @@ import silx.io
 
 
 def find_direct_beam(m, corners=None):
+    """    Find the position of the direct beam on a 2D detector image by computing the center of mass of the pixel intensities.
+    Args:
+        m: 2D array of pixel intensities.
+        corners: [x1,Y1, X2, Y2] (bottom left and top right corners) to crop the image before computing the center of mass.
+    Returns:
+        [x, y] coordinates of the direct beam center."""
     if corners is None:
-        center = ndimage.measurements.center_of_mass(m, index='int')
+        center = ndimage.center_of_mass(m, index='int')
     else:
         cropM = crop_image(m, corners)
-        centerCrop = ndimage.measurements.center_of_mass(cropM)
+        centerCrop = ndimage.center_of_mass(cropM)
 
         center = [centerCrop[0] + corners[1], centerCrop[1] + corners[0]]
     return list(reversed(center))
@@ -38,6 +44,103 @@ def crop_image(m, corners):
         j2 += 1
     cropM = m[j1:j2, i1:i2]
     return cropM
+
+
+def detect_beamstop(
+    data,
+    x0: float,
+    y0: float,
+    *,
+    inner_radius_px: float = 4.0,
+    annulus_radii_px: tuple[float, float] = (8.0, 20.0),
+    direct_beam_factor: float = 5.0,
+    beamstop_ratio_threshold: float = 0.5,
+    return_details: bool = False,
+):
+    """
+    Heuristically detect whether a beamstop is present on a 2D detector image.
+
+    Typical SANS workflow:
+    - Transmission: no beamstop => direct beam peak at center (very high intensity).
+    - Diffusion/scattering: beamstop present => central region intensity suppressed.
+
+    Args:
+        data: 2D detector image (array-like).
+        x0, y0: beam center (pixels).
+        inner_radius_px: radius (pixels) of the central disk to probe.
+        annulus_radii_px: (r_in, r_out) radii (pixels) of the surrounding ring to compare with.
+        direct_beam_factor: threshold on inner_mean / outer_mean to tag a "direct beam" (no beamstop).
+        beamstop_ratio_threshold: threshold on inner_mean / outer_mean to tag a beamstop.
+        return_details: if True, return (beamstop_present, details_dict).
+
+    Returns:
+        bool, or (bool, dict): True if beamstop likely present.
+    """
+    arr = np.asarray(data, dtype=float)
+    if arr.ndim != 2:
+        raise ValueError("detect_beamstop expects a 2D array")
+
+    rin, rout = annulus_radii_px
+    if rin <= inner_radius_px:
+        raise ValueError("annulus_radii_px[0] must be > inner_radius_px")
+    if rout <= rin:
+        raise ValueError("annulus_radii_px[1] must be > annulus_radii_px[0]")
+
+    valid = np.isfinite(arr)
+    if not np.any(valid):
+        raise ValueError("detect_beamstop: no finite pixels in data")
+
+    yy, xx = np.indices(arr.shape, dtype=float)
+    rr = np.sqrt((xx - float(x0)) ** 2 + (yy - float(y0)) ** 2)
+
+    inner_mask = (rr <= float(inner_radius_px)) & valid
+    ann_mask = (rr > float(rin)) & (rr <= float(rout)) & valid
+
+    if not np.any(inner_mask) or not np.any(ann_mask):
+        raise ValueError("detect_beamstop: inner/annulus masks are empty (check center/radii)")
+
+    inner = arr[inner_mask]
+    ann = arr[ann_mask]
+
+    inner_mean = float(np.mean(inner))
+    ann_mean = float(np.mean(ann))
+    inner_median = float(np.median(inner))
+    ann_median = float(np.median(ann))
+
+    max_idx = np.unravel_index(np.nanargmax(arr), arr.shape)
+    max_y, max_x = float(max_idx[0]), float(max_idx[1])
+    max_r = float(np.hypot(max_x - float(x0), max_y - float(y0)))
+    peak_at_center = max_r <= float(inner_radius_px)
+
+    eps = 1e-12
+    ratio_mean = inner_mean / max(ann_mean, eps)
+    ratio_median = inner_median / max(ann_median, eps)
+
+    if peak_at_center and ratio_mean >= float(direct_beam_factor):
+        beamstop_present = False
+    elif ann_mean > 0 and ratio_mean <= float(beamstop_ratio_threshold):
+        beamstop_present = True
+    else:
+        beamstop_present = ratio_median <= 1.0 and (not peak_at_center)
+
+    if not return_details:
+        return beamstop_present
+
+    details = {
+        "inner_mean": inner_mean,
+        "annulus_mean": ann_mean,
+        "inner_median": inner_median,
+        "annulus_median": ann_median,
+        "ratio_mean": ratio_mean,
+        "ratio_median": ratio_median,
+        "peak_at_center": bool(peak_at_center),
+        "max_r_px": max_r,
+        "inner_radius_px": float(inner_radius_px),
+        "annulus_radii_px": (float(rin), float(rout)),
+        "direct_beam_factor": float(direct_beam_factor),
+        "beamstop_ratio_threshold": float(beamstop_ratio_threshold),
+    }
+    return beamstop_present, details
 
 
 # def regisoPyFAI(data, mask, x0, y0, pixel_size, bins, distance, wavelength):
@@ -536,4 +639,3 @@ if __name__ == '__main__':
 
    plt.imshow(dqy/qy, norm=colors.LogNorm())
    plt.show()
-
