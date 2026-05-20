@@ -122,6 +122,9 @@ class SpectraTableModel(qt.QAbstractTableModel):
     def get_directory(self):
         return self._directory
 
+    def set_extension(self, extension):
+        self._extension = extension
+
 
 class SpectraTableView(qt.QTableView):
     show_data_clicked = qt.pyqtSignal(str)
@@ -148,6 +151,13 @@ class SpectraTableView(qt.QTableView):
             delegate.directory = path
             self.setItemDelegate(delegate)
 
+    def set_extension(self, extension):
+        model = self.model()
+        model.set_extension(extension)
+        delegate = self.itemDelegate()
+        delegate.extension = extension
+        self.setItemDelegate(delegate)
+
     def browse_data(self):
         index = self.currentIndex()
         file, filter = qt.QFileDialog.getOpenFileName(self, caption="open data", directory=self.model()._directory, filter="Nexus File (*.nxs) ;; All (*.*)", options=qt.QFileDialog.DontUseNativeDialog)
@@ -171,12 +181,12 @@ class ReductionTableView(SpectraTableView):
 
     def __init__(self, directory=None, extension=None):
         super().__init__(directory=directory, extension=extension)
-        model = SpectraTableModel(directory=directory, vertical_header=['dark', 'empty_cell', 'empty_beam' , 'water'])
+        model = SpectraTableModel(directory=directory, vertical_header=['dark', 'empty_cell', 'empty_beam' , 'water'],
+                                  extension=extension)
         self.setModel(model)
 
     def get_files(self):
         """
-
         :return: files
         """
         model = self.model()
@@ -284,11 +294,21 @@ class ReductionParametersTabWidget(qt.QTabWidget):
         print(d_all)
         return d_all
 
+    def set_detector_number(self, nDet):
+        while self.count() > nDet:
+            widget = self.widget(self.count() - 1)
+            self.removeTab(self.count() - 1)
+            widget.deleteLater()
+        while self.count() < nDet:
+            i = self.count()
+            self.addTab(ReductionParametersWidget(parent=self), 'detector' + str(i))
+
 
 class ReductionPackageWidget(qt.QWidget):
 
     def __init__(self, parent=None, nDet=1, directory=None, extension=None):
         super(ReductionPackageWidget, self).__init__(parent=parent)
+        self.dataView = None
         self.parameterTabWidget = ReductionParametersTabWidget(nDet=nDet)
         self.table = ReductionTableView(directory=None, extension=extension)
         self.directoryBrowser = DirectoryBrowserWidget(label='data directory:', parent=self)
@@ -346,10 +366,15 @@ class ReductionPackageWidget(qt.QWidget):
         self.table.set_directory(path)
 
     def on_showData(self, filepath):
-        w = DataView()
+        if self.dataView is None:
+            self.dataView = DataView()
+        print(filepath)
+        self.dataView.displayNxs([filepath])
+        self.dataView.show()
+        self.dataView.raise_()
 
-        w.addImage()
-        pass
+    def set_detector_number(self, nDet):
+        self.parameterTabWidget.set_detector_number(nDet)
 
     def on_makePackage(self):
         files = self.table.get_files()
