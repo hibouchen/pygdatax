@@ -6,6 +6,9 @@ import struct
 import re
 import os
 
+from pygdatax.xeuss_edf import normalize_header
+
+
 def convert2nxsas(filepath):
     """
     convert file to nxsas file
@@ -121,24 +124,25 @@ def sansllb2nxsas(nexusfile):
 
 def edf2nxsas(filename):
     fileObj = fabio.open(filename)
-    header = fileObj.header
+    header = normalize_header(fileObj.header, filename)
     root = createEmptyNXsas(spectro_name='Xeuss')
+    entry = root.entry0 if 'entry0' in root else root.raw_data
     # run
     # title = 2020 - 12 - 30 - AC_flux_0_67489.edf;
     title = header['title']
     num = title.split('_')[-1]
-    root.entry0.run = int(num.split('.')[0])
-    root.entry0.title = title
+    entry.run = int(num.split('.')[0])
+    entry.title = title
     # aperture
     y_gap = float(header['s2bot']) + float(header['s2top'])
     x_gap = float(header['s2hr']) + float(header['s2hl'])
-    root.entry0.instrument.aperture.x_gap.nxdata = x_gap
-    root.entry0.instrument.aperture.y_gap.nxdata = y_gap
+    entry.instrument.aperture.x_gap.nxdata = x_gap
+    entry.instrument.aperture.y_gap.nxdata = y_gap
     # collimator
-    root.entry0.instrument.collimator.length.nxdata = 1200
-    root.entry0.instrument.collimator.distance.nxdata = 200 # approximative and depends on configuration
+    entry.instrument.collimator.length.nxdata = 1200
+    entry.instrument.collimator.distance.nxdata = 200 # approximative and depends on configuration
     # detector
-    det = root.entry0.instrument.detector0
+    det = entry.instrument.detector0
     det.distance.nxdata = float(header['SampleDistance']) * 1000
     det.x_position.nxdata = float(header['detx'])
     det.y_position.nxdata = float(header['detz'])
@@ -151,14 +155,14 @@ def edf2nxsas(filename):
     det.data = nx.NXfield(fileObj.data)
     det.description = "Pilatus 1M"
     # instrument/monitor
-    moni = root.entry0.instrument.monitor
+    moni = entry.monitor
     moni.mode = 'timer'
     moni.count_time.nxdata = float(header['count_time'])
     # Since there is no monitor on the xeuss, we take the measurement of the flux (transEmpty_beam) and multiply it by
     # the acquisition time assuming no source fluctuation
     moni.integral.nxdata = float(header['pilai1'])*float(header['count_time'])
     # instrument/source
-    source = root.entry0.instrument.source
+    source = entry.instrument.source
     sizeX = float(header['s1hr']) + float(header['s1hl'])
     sizeY = float(header['s1bot']) + float(header['s1top'])
     source.beam_size_x.nxdata = sizeX
@@ -169,9 +173,9 @@ def edf2nxsas(filename):
     source.incident_wavelength.nxdata = float(header['WaveLength'])*1.0e10
     source.incident_wavelength_spread = 0.0
     # sample
-    sample = root.entry0.sample
+    sample = entry.sample
     sample.name = header['Comment']
-    sample.thickness.nxdata = 1.5
+    sample.thickness.nxdata = float(header.get('Thickness', 1.5))
     sample.x_position.nxdata = float(header['x'])
     sample.y_position.nxdata = float(header['z'])
     sample.pitch.nxdata = float(header['om'])
@@ -179,12 +183,12 @@ def edf2nxsas(filename):
     sample.roll.nxdata = 0.0
     sample.temperature.nxdata = float(header['Temperature'])
     # link data field to detector data
-    if 'data0' in root.entry0:
-        del root['entry0/data0']
-        root.entry0.data0 = nx.NXdata(attrs={'interpretation': b"image",
-                                            'signal': "data"})
-    root.entry0.data0.makelink(root.entry0.instrument.detector0.data)
-    root.entry0.attrs['default'] = 'data0'
+    if 'data0' in entry:
+        del entry['data0']
+        entry.data0 = nx.NXdata(attrs={'interpretation': b"image",
+                                      'signal': "data"})
+    entry.data0.makelink(entry.instrument.detector0.data)
+    entry.attrs['default'] = 'data0'
     # save nexus file with the same name as the edf file and the same folder but with .nxs extension
     new_name = filename.split('.')[0]
     new_name += '.nxs'

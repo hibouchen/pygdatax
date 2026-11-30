@@ -15,6 +15,8 @@ import fabio
 from scipy.io import loadmat, matlab
 import decorator
 import pygdatax.cansas
+from pygdatax.xeuss_edf import normalize_header
+
 NXREAD_VERSION = '0.0'
 
 def build_nexus_from_mat(filename):
@@ -106,7 +108,7 @@ def build_nexus_from_txt(filename, fields_name=None, comments='#', skiprows=0, d
 
 def build_nexus_from_edf(filename):
     fileObj = fabio.open(filename)
-    header = fileObj.header
+    header = normalize_header(fileObj.header, filename)
     root = nx.NXroot()
     root.attrs['default'] = 'entry0'
     root.attrs['NX_class'] = b'NXroot'
@@ -177,7 +179,8 @@ def build_nexus_from_edf(filename):
     if tr == 0:
         tr = 1
     sample = nx.NXsample(sample_name=header['Comment'],
-                         thickness=nx.NXfield(1.0, attrs={'units': 'mm'}),
+                         thickness=nx.NXfield(float(header.get('Thickness', 1.0)),
+                                              attrs={'units': 'mm'}),
                          transmission=tr,
                          x_position=nx.NXfield(float(header['x']), attrs={'units': 'mm'}),
                          y_position=nx.NXfield(float(header['z']), attrs={'units': 'mm'}),

@@ -21,6 +21,7 @@ import yaml
 from pygdatax.icons import getQIcon
 from pygdatax import nxlib, moduledescription
 from pygdatax.instruments import xeuss
+from pygdatax.xeuss_edf import normalize_header
 
 
 def get_edf_description(edf_filepath):
@@ -28,17 +29,18 @@ def get_edf_description(edf_filepath):
     if os.path.isfile(edf_filepath):
         if edf_filepath.endswith('.edf'):
             dataObj = fabio.open(edf_filepath)
+            header = normalize_header(dataObj.header, edf_filepath)
             try:
                 des.append(os.path.basename(edf_filepath))
-                des.append(dataObj.header['Comment'])
-                des.append(str(1.5))
-                des.append(dataObj.header['pilroi1'])
-                distance = float(dataObj.header['SampleDistance'])
+                des.append(header['Comment'])
+                des.append(str(header.get('Thickness', 1.5)))
+                des.append(header['pilroi1'])
+                distance = float(header['SampleDistance'])
                 # convert to mm
                 distance *= 1000.0
                 des.append(str(distance))
-                des.append(dataObj.header['count_time'])
-                des.append(dataObj.header['Date'])
+                des.append(str(header['count_time']))
+                des.append(header['Date'])
             except KeyError:
                 des.append(os.path.split(edf_filepath)[1])
                 des += 5 * ['']
@@ -1705,4 +1707,3 @@ if __name__ == "__main__":
     result = app.exec_()
     app.deleteLater()
     sys.exit(result)
-

@@ -17,6 +17,7 @@ from pathlib import Path
 import fabio
 from pygdatax import nxlib, gui
 from pygdatax.instruments import xeussrx
+from pygdatax.xeuss_edf import normalize_header
 import numpy as np
 
 from pygdatax.flib import get_roi
@@ -51,11 +52,12 @@ def get_edf_rx_description(filepath):
     if os.path.isfile(filepath):
         if filepath.endswith('.edf'):
             dataObj = fabio.open(filepath)
+            header = normalize_header(dataObj.header, filepath)
             try:
                 des.append(os.path.basename(filepath))
-                des.append(dataObj.header['Comment'])
-                des.append(dataObj.header['om'])
-                des.append(dataObj.header['count_time'])
+                des.append(header['Comment'])
+                des.append(header['om'])
+                des.append(str(header['count_time']))
             except KeyError:
                 des.append(os.path.split(filepath[1]))
                 des += 3 * ['']
