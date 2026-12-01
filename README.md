@@ -5,19 +5,29 @@ This package can be used for the following instruments :
  - SANS_LLB instrument installed at the Paul Scherrer Institut (PSI)
  - Xeuss 2.0 in reflectivity mode
 ## Installation
-To install pygdatax, run:
+`pygdatax` is currently distributed from its GitHub repository, not from PyPI.
+
+For the graphical applications, install it with `pipx` and the `full` extra:
+
 ```
-pip install pygdatax
+pipx install "pygdatax[full] @ git+https://github.com/achennev/pygdatax.git"
 ```
-Depending on your OS and python distribution, you may need to install PyQt5 and Ipython
+
+Alternatively, install it in an existing Python environment with `pip`:
+
 ```
-pip install pyqt5 Ipython
+pip install "pygdatax[full] @ git+https://github.com/achennev/pygdatax.git"
 ```
+
+The `full` extra installs the graphical dependencies, including PyQt5 and qtawesome.
+
+To install only the library dependencies, omit `[full]`.
+
 ## Upgrade Version
-pygdatax package is up to now often upgraded. In order to get the last version type the following command in your
- terminal or acaconda prompt
+To install the latest revision from GitHub again, rerun the installation command with `--force`:
+
 ```
-pip install --upgrade pygdatax
+pipx install --force "pygdatax[full] @ git+https://github.com/achennev/pygdatax.git"
 ```
 ## Launch Graphical User Interface for Xeuss data treatment and visualization
 To launch the GUI, run in you terminal (or conda prompt):
