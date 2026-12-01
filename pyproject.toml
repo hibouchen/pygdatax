@@ -5,9 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pygdatax"
 description = "Python libray for Small Angle Neutron (SANS) and X-ray (SAXS) scattering data treatment and visualization."
-version = "0.2.13"
+version = "0.2.14"
 requires-python = ">= 3.10"
 dependencies = [
+  "numpy",
+  "fabio",
+  "h5py",
+  "decorator",
   "silx",
   "matplotlib",
   "scipy",
@@ -26,7 +30,7 @@ readme = "README.md"
 keywords = ["SAXS", "SANS", "XRR", "data reduction"]
 
 [project.optional-dependencies]
-full = ["PyQt5"]
+full = ["PyQt5", "qtawesome"]
 
 [project.gui-scripts]
 pygdatax_gui="pygdatax.gui.gui_xeuss:main"
